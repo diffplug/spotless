@@ -165,6 +165,7 @@ dependencies {
   "ktfmtCompileOnly"(libs.ktfmt)
   "ktfmtCompileOnly"(pinnedLibs.google.java.format) // for JDK 8 compatibility
   "ktfmtCompileOnly"(libs.jsr305)
+  "ktfmtCompileOnly"(libs.ec4j.core)
   // ktlint latest supported version
   "compatKtLint1Dot0Dot0CompileAndTestOnly"(libs.ktlint.rule.engine)
   "compatKtLint1Dot0Dot0CompileAndTestOnly"(libs.ktlint.ruleset.standard)

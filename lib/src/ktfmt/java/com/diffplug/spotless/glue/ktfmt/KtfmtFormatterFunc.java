@@ -68,7 +68,7 @@ public final class KtfmtFormatterFunc implements FormatterFunc {
 		return Formatter.format(createFormattingOptions(), KotlinCode.Companion.from(input, fileType));
 	}
 
-	private FormattingOptions createFormattingOptions() throws Exception {
+	FormattingOptions createFormattingOptions() throws Exception {
 		FormattingOptions formattingOptions = switch (style) {
 		case META -> Formatter.META_FORMAT;
 		case GOOGLE -> Formatter.GOOGLE_FORMAT;
