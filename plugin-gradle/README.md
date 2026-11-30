@@ -1518,7 +1518,7 @@ spotless {
 spotless {
   gherkin {
     target 'src/**/*.feature' // you have to set the target manually
-    gherkinFormatterConfig() // has its own section below
+    gherkinFormatter() // has its own section below
   }
 }
 ```

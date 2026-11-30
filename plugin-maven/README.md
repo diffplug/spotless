@@ -1439,7 +1439,7 @@ When formatting shell scripts via `shfmt`, configure `shfmt` settings via `.edit
 </configuration>
 ```
 
-### gherkinFormatterConfig
+### gherkinFormatter
 
 [homepage](https://github.com/cucumber/gherkin-formatter). [changelog](https://github.com/cucumber/gherkin-formatter/blob/main/CHANGELOG.md).
 

@@ -26,7 +26,7 @@ import com.diffplug.spotless.maven.FormatterStepFactory;
 /**
  * A {@link FormatterFactory} implementation that corresponds to {@code <gherkin><gherkinFormatter>...</gherkinFormatter></gherkin>} configuration element.
  */
-public class GherkinFormatterConfig implements FormatterStepFactory {
+public class GherkinFormatter implements FormatterStepFactory {
 
 	@Parameter
 	private String version = GherkinFormatterStep.defaultVersion();

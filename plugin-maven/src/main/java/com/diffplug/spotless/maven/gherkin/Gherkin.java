@@ -36,8 +36,8 @@ public class Gherkin extends FormatterFactory {
 		return null;
 	}
 
-	public void addGherkinFormatter(GherkinFormatterConfig gherkinFormatterConfig) {
-		addStepFactory(gherkinFormatterConfig);
+	public void addGherkinFormatter(GherkinFormatter gherkinFormatter) {
+		addStepFactory(gherkinFormatter);
 	}
 
 }
