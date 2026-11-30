@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 DiffPlug
+ * Copyright 2023-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,8 +36,8 @@ public class Gherkin extends FormatterFactory {
 		return null;
 	}
 
-	public void addGherkinUtils(GherkinUtils gherkinUtils) {
-		addStepFactory(gherkinUtils);
+	public void addGherkinFormatter(GherkinFormatter gherkinFormatter) {
+		addStepFactory(gherkinFormatter);
 	}
 
 }

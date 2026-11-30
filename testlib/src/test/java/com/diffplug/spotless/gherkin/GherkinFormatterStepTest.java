@@ -1,5 +1,5 @@
 /*
- * Copyright 2021-2025 DiffPlug
+ * Copyright 2021-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,17 +25,17 @@ import com.diffplug.spotless.SerializableEqualityTester;
 import com.diffplug.spotless.StepHarness;
 import com.diffplug.spotless.TestProvisioner;
 
-public class GherkinUtilsStepTest {
+public class GherkinFormatterStepTest {
 
-	private static final String VERSION = GherkinUtilsStep.defaultVersion();
-	private static final int INDENT = GherkinUtilsConfig.defaultIndentSpaces();
+	private static final String VERSION = GherkinFormatterStep.defaultVersion();
+	private static final int INDENT = GherkinFormatterConfig.defaultIndentSpaces();
 
-	private final FormatterStep step = GherkinUtilsStep.create(new GherkinUtilsConfig(INDENT), VERSION, TestProvisioner.mavenCentral());
+	private final FormatterStep step = GherkinFormatterStep.create(new GherkinFormatterConfig(INDENT), VERSION, TestProvisioner.mavenCentral());
 	private final StepHarness stepHarness = StepHarness.forStep(step);
 
 	@Test
 	public void cannotProvidedNullProvisioner() {
-		assertThatThrownBy(() -> GherkinUtilsStep.create(new GherkinUtilsConfig(INDENT), VERSION, null)).isInstanceOf(NullPointerException.class).hasMessage("provisioner cannot be null");
+		assertThatThrownBy(() -> GherkinFormatterStep.create(new GherkinFormatterConfig(INDENT), VERSION, null)).isInstanceOf(NullPointerException.class).hasMessage("provisioner cannot be null");
 	}
 
 	@Test
@@ -72,10 +72,9 @@ public class GherkinUtilsStepTest {
 				.hasMessage("No gherkin document");
 	}
 
-	@Disabled("gherkin-utils does not allow custom indentation")
 	@Test
 	public void canSetCustomIndentationLevel() throws Exception {
-		FormatterStep step = GherkinUtilsStep.create(new GherkinUtilsConfig(6), VERSION, TestProvisioner.mavenCentral());
+		FormatterStep step = GherkinFormatterStep.create(new GherkinFormatterConfig(6), VERSION, TestProvisioner.mavenCentral());
 		StepHarness stepHarness = StepHarness.forStep(step);
 
 		String before = "gherkin/minimalBefore.feature";
@@ -83,10 +82,10 @@ public class GherkinUtilsStepTest {
 		stepHarness.testResource(before, after);
 	}
 
-	@Disabled("gherkin-utils does not allow custom indentation")
+	@Disabled("gherkin-formatter does not allow 0 indentation")
 	@Test
 	public void canSetIndentationLevelTo0() throws Exception {
-		FormatterStep step = GherkinUtilsStep.create(new GherkinUtilsConfig(0), VERSION, TestProvisioner.mavenCentral());
+		FormatterStep step = GherkinFormatterStep.create(new GherkinFormatterConfig(0), VERSION, TestProvisioner.mavenCentral());
 		StepHarness stepHarness = StepHarness.forStep(step);
 
 		String before = "gherkin/minimalBefore.feature";
@@ -111,7 +110,7 @@ public class GherkinUtilsStepTest {
 
 			@Override
 			protected FormatterStep create() {
-				return GherkinUtilsStep.create(new GherkinUtilsConfig(spaces), VERSION, TestProvisioner.mavenCentral());
+				return GherkinFormatterStep.create(new GherkinFormatterConfig(spaces), VERSION, TestProvisioner.mavenCentral());
 			}
 		}.testEquals();
 	}

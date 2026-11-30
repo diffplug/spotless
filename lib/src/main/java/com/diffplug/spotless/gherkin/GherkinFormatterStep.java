@@ -27,35 +27,35 @@ import com.diffplug.spotless.FormatterStep;
 import com.diffplug.spotless.JarState;
 import com.diffplug.spotless.Provisioner;
 
-public final class GherkinUtilsStep implements Serializable {
+public final class GherkinFormatterStep implements Serializable {
 	@Serial
 	private static final long serialVersionUID = 1L;
-	private static final String MAVEN_COORDINATE = "io.cucumber:gherkin-utils:";
+	private static final String MAVEN_COORDINATE = "io.cucumber:gherkin-formatter:";
 	private static final String GHERKIN_MAVEN_COORDINATE = "io.cucumber:gherkin:";
-	public static final String NAME = "gherkinUtils";
+	public static final String NAME = "gherkinFormatter";
 
 	private final JarState.Promised jarState;
-	private final GherkinUtilsConfig gherkinSimpleConfig;
+	private final GherkinFormatterConfig gherkinSimpleConfig;
 
-	private GherkinUtilsStep(JarState.Promised jarState, GherkinUtilsConfig gherkinSimpleConfig) {
+	private GherkinFormatterStep(JarState.Promised jarState, GherkinFormatterConfig gherkinSimpleConfig) {
 		this.jarState = jarState;
 		this.gherkinSimpleConfig = gherkinSimpleConfig;
 	}
 
 	public static String defaultVersion() {
-		return GherkinBuildConfig.VERSION_GHERKIN_UTILS;
+		return GherkinBuildConfig.VERSION_GHERKIN_FORMATTER;
 	}
 
-	public static FormatterStep create(GherkinUtilsConfig gherkinSimpleConfig,
+	public static FormatterStep create(GherkinFormatterConfig gherkinSimpleConfig,
 			String formatterVersion, Provisioner provisioner) {
 		Objects.requireNonNull(provisioner, "provisioner cannot be null");
 		List<String> coordinates = List.of(
 				MAVEN_COORDINATE + formatterVersion,
 				GHERKIN_MAVEN_COORDINATE + GherkinBuildConfig.VERSION_GHERKIN);
 		return FormatterStep.create(NAME,
-				new GherkinUtilsStep(JarState.promise(() -> JarState.from(coordinates, provisioner)), gherkinSimpleConfig),
-				GherkinUtilsStep::equalityState,
-				GherkinUtilsStep.State::toFormatter);
+				new GherkinFormatterStep(JarState.promise(() -> JarState.from(coordinates, provisioner)), gherkinSimpleConfig),
+				GherkinFormatterStep::equalityState,
+				GherkinFormatterStep.State::toFormatter);
 	}
 
 	private State equalityState() {
@@ -66,18 +66,18 @@ public final class GherkinUtilsStep implements Serializable {
 		@Serial
 		private static final long serialVersionUID = 1L;
 
-		private final GherkinUtilsConfig gherkinSimpleConfig;
+		private final GherkinFormatterConfig gherkinSimpleConfig;
 		private final JarState jarState;
 
-		State(JarState jarState, GherkinUtilsConfig gherkinSimpleConfig) {
+		State(JarState jarState, GherkinFormatterConfig gherkinSimpleConfig) {
 			this.jarState = jarState;
 			this.gherkinSimpleConfig = gherkinSimpleConfig;
 		}
 
 		FormatterFunc toFormatter() throws ClassNotFoundException, NoSuchMethodException, InvocationTargetException,
 				InstantiationException, IllegalAccessException {
-			Class<?> formatterFunc = jarState.getClassLoader().loadClass("com.diffplug.spotless.glue.gherkin.GherkinUtilsFormatterFunc");
-			Constructor<?> constructor = formatterFunc.getConstructor(GherkinUtilsConfig.class);
+			Class<?> formatterFunc = jarState.getClassLoader().loadClass("com.diffplug.spotless.glue.gherkin.GherkinFormatterFormatterFunc");
+			Constructor<?> constructor = formatterFunc.getConstructor(GherkinFormatterConfig.class);
 			return (FormatterFunc) constructor.newInstance(gherkinSimpleConfig);
 		}
 	}

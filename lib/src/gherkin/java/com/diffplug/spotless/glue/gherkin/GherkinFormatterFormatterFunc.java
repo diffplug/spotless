@@ -19,30 +19,33 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.diffplug.spotless.FormatterFunc;
-import com.diffplug.spotless.gherkin.GherkinUtilsConfig;
+import com.diffplug.spotless.gherkin.GherkinFormatterConfig;
 
 import io.cucumber.gherkin.GherkinParser;
-import io.cucumber.gherkin.utils.pretty.Pretty;
-import io.cucumber.gherkin.utils.pretty.Syntax;
+import io.cucumber.gherkin.formatter.GherkinDocumentFormatter;
 import io.cucumber.messages.types.Envelope;
 import io.cucumber.messages.types.GherkinDocument;
 import io.cucumber.messages.types.Source;
 import io.cucumber.messages.types.SourceMediaType;
 
-public class GherkinUtilsFormatterFunc implements FormatterFunc {
-	private static final Logger LOGGER = LoggerFactory.getLogger(GherkinUtilsFormatterFunc.class);
+public class GherkinFormatterFormatterFunc implements FormatterFunc {
+	private static final Logger LOGGER = LoggerFactory.getLogger(GherkinFormatterFormatterFunc.class);
 
-	private final GherkinUtilsConfig gherkinSimpleConfig;
+	private final GherkinDocumentFormatter formatter;
 
-	public GherkinUtilsFormatterFunc(GherkinUtilsConfig gherkinSimpleConfig) {
-		this.gherkinSimpleConfig = gherkinSimpleConfig;
+	public GherkinFormatterFormatterFunc(GherkinFormatterConfig gherkinSimpleConfig) {
+		this.formatter = GherkinDocumentFormatter.builder()
+				.indentation(" ".repeat(gherkinSimpleConfig.getIndentSpaces()))
+				.build();
+		;
 	}
 
-	// Follows https://github.com/cucumber/gherkin-utils/blob/main/java/src/test/java/io/cucumber/gherkin/utils/pretty/PrettyTest.java
+	// Follows https://github.com/cucumber/gherkin-formatter/tree/main/java#usage
 	private GherkinDocument parse(String gherkin) {
 		GherkinParser parser = GherkinParser
 				.builder()
 				.includeSource(false)
+				.includePickles(false)
 				.build();
 		return parser.parse(Envelope.of(new Source("test.feature", gherkin, SourceMediaType.TEXT_X_CUCUMBER_GHERKIN_PLAIN)))
 				.findFirst()
@@ -53,8 +56,6 @@ public class GherkinUtilsFormatterFunc implements FormatterFunc {
 
 	@Override
 	public String apply(String inputString) {
-		GherkinDocument gherkinDocument = parse(inputString);
-
-		return Pretty.prettyPrint(gherkinDocument, Syntax.gherkin);
+		return formatter.format(parse(inputString));
 	}
 }

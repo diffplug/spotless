@@ -1518,23 +1518,23 @@ spotless {
 spotless {
   gherkin {
     target 'src/**/*.feature' // you have to set the target manually
-    gherkinUtils() // has its own section below
+    gherkinFormatter() // has its own section below
   }
 }
 ```
 
-### gherkinUtils
+### gherkinFormatter
 
-[homepage](https://github.com/cucumber/gherkin-utils). [changelog](https://github.com/cucumber/gherkin-utils/blob/main/CHANGELOG.md).
+[homepage](https://github.com/cucumber/gherkin-formatter). [changelog](https://github.com/cucumber/gherkin-formatter/blob/main/CHANGELOG.md).
 
-Uses a Gherkin pretty-printer that optionally allows configuring the number of spaces that are used to pretty print objects:
+Uses a Gherkin document formatter that optionally allows configuring the number of spaces that are used to pretty print objects:
 
 ```gradle
 spotless {
   gherkin {
     target 'src/**/*.feature'     // required to be set explicitly
-    gherkinUtils()
-      .version('9.0.0')           // optional: custom version of 'io.cucumber:gherkin-utils'
+    gherkinFormatter()
+      .version('0.1.0')           // optional: custom version of 'io.cucumber:gherkin-formatter'
   }
 }
 ```
