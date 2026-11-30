@@ -1434,21 +1434,21 @@ When formatting shell scripts via `shfmt`, configure `shfmt` settings via `.edit
       <include>src/**/*.feature</include>
     </includes>
 
-    <gherkinUtils />    <!-- has its own section below -->
+    <gherkinFormatter />    <!-- has its own section below -->
   </gherkin>
 </configuration>
 ```
 
-### gherkinUtils
+### gherkinFormatterConfig
 
-[homepage](https://github.com/cucumber/gherkin-utils). [changelog](https://github.com/cucumber/gherkin-utils/blob/main/CHANGELOG.md).
+[homepage](https://github.com/cucumber/gherkin-formatter). [changelog](https://github.com/cucumber/gherkin-formatter/blob/main/CHANGELOG.md).
 
-Uses a Gherkin pretty-printer that optionally allows configuring the number of spaces that are used to pretty print objects:
+Uses a Gherkin document formatter that optionally allows configuring the number of spaces that are used to pretty print documents:
 
 ```xml
-<gherkinUtils>
-  <version>9.0.0</version>                 <!-- optional: Custom version of 'io.cucumber:gherkin-utils' -->
-</gherkinUtils>
+<gherkinFormatter>
+  <version>0.1.0</version>                 <!-- optional: Custom version of 'io.cucumber:gherkin-formatter' -->
+</gherkinFormatter>
 ```
 
 ## Go

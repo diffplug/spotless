@@ -18,7 +18,7 @@ KEY_MAPPING = {
     ("libraries", "diktat-runner"): "diktat",
     ("libraries", "flexmark-all"): "flexmark",
     ("libraries", "freshmark"): "freshmark",
-    ("libraries", "gherkin-utils"): "gherkin-utils",
+    ("libraries", "gherkin-formatter"): "gherkin-formatter",
     ("libraries", "google-java-format"): "google-java-format",
     ("libraries", "gson"): "gson",
     ("libraries", "json-simple"): "json-simple",

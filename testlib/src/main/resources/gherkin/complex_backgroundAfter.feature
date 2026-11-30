@@ -1,4 +1,5 @@
 Feature: Complex background
+
   We want to ensure PickleStep all have different IDs
 
   Background: a simple background
@@ -20,5 +21,5 @@ Feature: Complex background
 
       Examples:
         | value |
-        | 1     |
-        | 2     |
+        |     1 |
+        |     2 |
