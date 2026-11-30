@@ -45,6 +45,7 @@ public class GherkinFormatterFormatterFunc implements FormatterFunc {
 		GherkinParser parser = GherkinParser
 				.builder()
 				.includeSource(false)
+				.includePickles(false)
 				.build();
 		return parser.parse(Envelope.of(new Source("test.feature", gherkin, SourceMediaType.TEXT_X_CUCUMBER_GHERKIN_PLAIN)))
 				.findFirst()
