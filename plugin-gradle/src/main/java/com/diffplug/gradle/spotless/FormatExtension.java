@@ -196,6 +196,21 @@ public class FormatExtension {
 		lintSuppressions.add(suppression);
 	}
 
+	private boolean failOnNotConverging = false;
+
+	/**
+	 * If a formatter cannot converge on a file (formatting it repeatedly never settles on a stable
+	 * result), then by default the file is skipped with a warning, and {@code spotlessCheck} passes
+	 * even though the file was never checked ({@code spotlessApply} cannot fix it either). Calling
+	 * this method makes the format task fail on such a file instead, so a green {@code spotlessCheck}
+	 * means that every target file was actually checked.
+	 * <p>
+	 * See [this issue](https://github.com/diffplug/spotless/issues/3143).
+	 */
+	public void failOnNotConverging() {
+		failOnNotConverging = true;
+	}
+
 	/**
 	 * Ignores errors in the given step.
 	 *
@@ -1162,6 +1177,7 @@ public class FormatExtension {
 	protected void setupTask(SpotlessTask task) {
 		task.setEncoding(getEncoding().name());
 		task.setLintSuppressions(lintSuppressions);
+		task.setFailOnNotConverging(failOnNotConverging);
 		FileCollection totalTarget = targetExclude == null ? target : excludeFrom(target);
 		task.setTarget(totalTarget);
 		List<FormatterStep> steps;

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020-2025 DiffPlug
+ * Copyright 2020-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -133,6 +133,25 @@ public abstract class SpotlessTask extends DefaultTask {
 	@Input
 	public List<LintSuppression> getLintSuppressions() {
 		return lintSuppressions;
+	}
+
+	protected boolean failOnNotConverging = false;
+
+	/**
+	 * If {@code false} (the default), a file which the formatter cannot converge on is skipped with
+	 * a warning, and the check task passes even though the file was never checked. If {@code true},
+	 * the format task fails on such a file instead, so a green check task means that every target
+	 * file was actually checked.
+	 * <p>
+	 * See {@link FormatExtension#failOnNotConverging()}.
+	 */
+	@Input
+	public boolean getFailOnNotConverging() {
+		return failOnNotConverging;
+	}
+
+	public void setFailOnNotConverging(boolean failOnNotConverging) {
+		this.failOnNotConverging = failOnNotConverging;
 	}
 
 	protected FileCollection target;
