@@ -142,6 +142,10 @@ public abstract class SpotlessTaskImpl extends SpotlessTask {
 			// Remove previous output if it exists
 			Files.deleteIfExists(cleanFile.toPath());
 		} else if (lintState.getDirtyState().didNotConverge()) {
+			if (getFailOnNotConverging()) {
+				throw new GradleException("Spotless error! '" + relativePath
+						+ "' does not converge.  Run {@code spotlessDiagnose} to understand why, or remove {@code failOnNotConverging()} to skip this file with a warning instead.");
+			}
 			getLogger().warn("Skipping '{}' because it does not converge.  Run {@code spotlessDiagnose} to understand why", relativePath);
 		} else {
 			Path parentDir = cleanFile.toPath().getParent();

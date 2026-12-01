@@ -240,6 +240,17 @@ class PaddedCellTaskTest extends ResourceHarness {
 				DiffMessageFormatterTest.EXPECTED_RUN_SPOTLESS_APPLY_SUGGESTION);
 	}
 
+	@Test
+	void failOnNotConvergingFailsCheck() throws Exception {
+		Bundle diverge = diverge();
+		// without the flag, the file is skipped with a warning and the check passes (see paddedCellApplyCheck)
+		diverge.source.get().setFailOnNotConverging(true);
+		// relativePath is always unix-style (LintSuppression.relativizeAsUnix), so the message is platform-independent
+		Assertions.assertEquals(
+				"Spotless error! 'src/test.diverge' does not converge.  Run {@code spotlessDiagnose} to understand why, or remove {@code failOnNotConverging()} to skip this file with a warning instead.",
+				diverge.checkFailureMsg());
+	}
+
 	private void assertFailureMessage(Bundle bundle, String... expectedOutput) {
 		String msg = bundle.checkFailureMsg();
 		String expected = StringPrinter.buildStringFromLines(expectedOutput).trim();
