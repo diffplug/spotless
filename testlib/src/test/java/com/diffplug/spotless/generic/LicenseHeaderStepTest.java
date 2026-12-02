@@ -97,6 +97,20 @@ class LicenseHeaderStepTest extends ResourceHarness {
 	}
 
 	@Test
+	void should_apply_license_containing_YEAR_token_multiple_times() throws Throwable {
+		String license = "This is a fake license, $YEAR. ACME corp.\n * Parts copyright $YEAR Other corp.";
+		StepHarness.forStep(LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_).build())
+				.test(getTestResource(FILE_NO_LICENSE), hasHeaderYear(license, currentYear()))
+				.testUnaffected(hasHeaderYear(license, currentYear()))
+				.testUnaffected(hasHeaderYear(license, "2003"))
+				.testUnaffected(hasHeaderYear(license, "1990-2015"))
+				.test(hasHeader("This is a fake license, 2003. ACME corp.\n * Parts copyright 2007 Other corp."), hasHeaderYear(license, "2003"));
+		StepHarness.forStep(LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_).withYearMode(YearMode.UPDATE_TO_TODAY).build())
+				.testUnaffected(hasHeaderYear(license, currentYear()))
+				.test(hasHeaderYear(license, "2003"), hasHeaderYear(license, "2003-" + currentYear()));
+	}
+
+	@Test
 	void should_apply_license_containing_YEAR_token_with_non_default_year_separator() throws Throwable {
 		StepHarness.forStep(LicenseHeaderStep.headerDelimiter(header(HEADER_WITH_$YEAR), PACKAGE_).withYearSeparator(", ").build())
 				.testUnaffected(hasHeaderYear("1990, 2015"))
@@ -335,5 +349,30 @@ class LicenseHeaderStepTest extends ResourceHarness {
 
 		StepHarnessWithFile.forStep(this, step)
 				.test("Foo.java", getTestResource(FILE_NO_LICENSE), hasHeaderYear(currentYear()));
+	}
+
+	@Test
+	@ClearGitConfig
+	void should_setFromGit_year_for_every_YEAR_token() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			setFile("Foo.java").toContent("package foo; // v1\n");
+			git.add()
+					.addFilepattern("Foo.java")
+					.call();
+			git.commit()
+					.setMessage("add")
+					.setAuthor("Test User", "test@example.com")
+					.setCommitter("Test User", "test@example.com")
+					.setSign(false)
+					.call();
+		}
+
+		String license = "This is a fake license, $YEAR. ACME corp.\n * Parts copyright $YEAR Other corp.";
+		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_)
+				.withYearMode(YearMode.SET_FROM_GIT)
+				.build();
+
+		StepHarnessWithFile.forStep(this, step)
+				.test("Foo.java", getTestResource(FILE_NO_LICENSE), hasHeaderYear(license, currentYear()));
 	}
 }
