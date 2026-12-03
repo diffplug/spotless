@@ -226,6 +226,7 @@ public final class LicenseHeaderStep {
 		private final @Nullable String yearToday;
 		private final @Nullable String beforeYear;
 		private final @Nullable String afterYear;
+		private final @Nullable String afterYearUntilNextYear;
 		private final boolean updateYearWithLatest;
 		private final boolean licenseHeaderWithRange;
 		private final boolean hasFileToken;
@@ -253,6 +254,8 @@ public final class LicenseHeaderStep {
 				int yearTokenIndex = licenseHeader.indexOf(yearToken.orElseThrow());
 				this.beforeYear = licenseHeader.substring(0, yearTokenIndex);
 				this.afterYear = licenseHeader.substring(yearTokenIndex + yearToken.orElseThrow().length());
+				// later year tokens get the same year, so an existing year is followed by the text up to the next token
+				this.afterYearUntilNextYear = getYearToken(afterYear).map(token -> afterYear.substring(0, afterYear.indexOf(token))).orElse(afterYear);
 				this.yearSepOrFull = yearSeparator;
 				this.updateYearWithLatest = updateYearWithLatest;
 
@@ -268,6 +271,7 @@ public final class LicenseHeaderStep {
 				this.yearToday = null;
 				this.beforeYear = null;
 				this.afterYear = null;
+				this.afterYearUntilNextYear = null;
 				this.yearSepOrFull = licenseHeader;
 				this.updateYearWithLatest = false;
 				this.licenseHeaderWithRange = false;
@@ -343,27 +347,37 @@ public final class LicenseHeaderStep {
 				} else {
 					// the yes year case is a bit harder
 					int beforeYearIdx = raw.indexOf(beforeYear);
-					int afterYearIdx = raw.indexOf(afterYear, beforeYearIdx + beforeYear.length() + 1);
+					int afterYearIdx = raw.indexOf(afterYearUntilNextYear, beforeYearIdx + beforeYear.length() + 1);
 
-					if (beforeYearIdx >= 0 && afterYearIdx >= 0 && afterYearIdx + afterYear.length() <= contentMatcher.start()) {
+					if (beforeYearIdx >= 0 && afterYearIdx >= 0 && afterYearIdx + afterYearUntilNextYear.length() <= contentMatcher.start()) {
 						// and also ends with exactly the right header, so it's easy to parse the existing year
 						String existingYear = raw.substring(beforeYearIdx + beforeYear.length(), afterYearIdx);
 						String newYear = formatYearStr(calculateYearExact(existingYear));
+						String afterNewYear = afterYearWith(newYear);
 						if (existingYear.equals(newYear)) {
 							// fastpath where we don't need to make any changes at all
-							boolean noPadding = beforeYearIdx == 0 && afterYearIdx + afterYear.length() == contentMatcher.start(); // allows fastpath return raw
+							boolean noPadding = beforeYearIdx == 0 && raw.startsWith(afterNewYear, afterYearIdx) && afterYearIdx + afterNewYear.length() == contentMatcher.start(); // allows fastpath return raw
 							if (noPadding) {
 								return raw;
 							}
 						}
-						return beforeYear + newYear + afterYear + content;
+						return beforeYear + newYear + afterNewYear + content;
 					} else {
 						String newYear = formatYearStr(calculateYearBySearching(raw.substring(0, contentMatcher.start())));
 						// at worst, we just say that it was made today
-						return beforeYear + newYear + afterYear + content;
+						return beforeYear + newYear + afterYearWith(newYear) + content;
 					}
 				}
 			}
+		}
+
+		/** The header after the first year token, with any later year tokens set to the same year. */
+		private String afterYearWith(String year) {
+			String result = afterYear;
+			for (String yearToken : YEAR_TOKENS) {
+				result = result.replace(yearToken, year);
+			}
+			return result;
 		}
 
 		private static final Pattern YYYY = Pattern.compile("\\d{4}");
@@ -465,7 +479,8 @@ public final class LicenseHeaderStep {
 			} else {
 				yearRange = oldYear + yearSepOrFull + newYear;
 			}
-			return beforeYear + formatYearStr(yearRange) + afterYear + raw.substring(contentMatcher.start());
+			String formattedYearRange = formatYearStr(yearRange);
+			return beforeYear + formattedYearRange + afterYearWith(formattedYearRange) + raw.substring(contentMatcher.start());
 		}
 
 		private String replaceFileName(String raw, File file) {
