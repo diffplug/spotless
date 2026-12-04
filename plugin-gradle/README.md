@@ -1366,6 +1366,7 @@ spotless {
       .feature('ORDER_MAP_ENTRIES_BY_KEYS', true)    // optional: false by default
       .feature('ANY_OTHER_FEATURE', true|false)      // optional: any SerializationFeature can be toggled on or off
       .jsonFeature('ANY_OTHER_FEATURE', true|false)  // any JsonGenerator.Feature can be toggled on or off
+      .jsonParserFeature('ALLOW_COMMENTS', true)     // optional: any JsonParser.Feature can be toggled on or off
   }
 }
 ```

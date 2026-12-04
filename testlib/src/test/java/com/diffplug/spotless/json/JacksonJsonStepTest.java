@@ -1,5 +1,5 @@
 /*
- * Copyright 2021-2024 DiffPlug
+ * Copyright 2021-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,8 @@
  */
 package com.diffplug.spotless.json;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import com.diffplug.spotless.FormatterStep;
@@ -29,6 +31,18 @@ class JacksonJsonStepTest {
 
 		String before = "json/singletonArrayBefore.json";
 		String after = "json/singletonArrayAfter_Jackson.json";
+		stepHarness.testResource(before, after);
+	}
+
+	@Test
+	void canSetJsonParserFeature() {
+		JacksonJsonConfig jacksonJsonConfig = new JacksonJsonConfig();
+		jacksonJsonConfig.appendJsonParserFeatureToToggle(Map.of("ALLOW_COMMENTS", true));
+		FormatterStep step = JacksonJsonStep.create(jacksonJsonConfig, JacksonJsonStep.defaultVersion(), TestProvisioner.mavenCentral());
+		StepHarness stepHarness = StepHarness.forStepNoRoundtrip(step);
+
+		String before = "json/objectContainingComments.json";
+		String after = "json/objectContainingCommentsAfter.json";
 		stepHarness.testResource(before, after);
 	}
 }

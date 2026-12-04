@@ -1315,6 +1315,9 @@ Uses Jackson for formatting.
     <QUOTE_FIELD_NAMES>false</QUOTE_FIELD_NAMES>                   <!-- false by default -->
     <ANY_OTHER_FEATURE>true|false</ANY_OTHER_FEATURE>              <!-- any JsonGenerator.Feature can be toggled on or off -->
   </jsonFeatures>
+  <jsonParserFeatures>                                           <!-- optional: any JsonParser.Feature can be toggled on or off -->
+    <ALLOW_COMMENTS>true</ALLOW_COMMENTS>
+  </jsonParserFeatures>
   <spaceBeforeSeparator>false</spaceBeforeSeparator>               <!-- optional: false by default -->
 </jackson>
 ```
