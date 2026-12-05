@@ -13,6 +13,7 @@ mavenPlugin {
   name = property("POM_NAME").toString()
   artifactId = property("POM_ARTIFACT_ID").toString()
   description = property("POM_DESCRIPTION").toString()
+  helpMojoPackage.set("com.diffplug.spotless.maven")
 }
 
 mavenPublishing {
