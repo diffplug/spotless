@@ -103,6 +103,20 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 		});
 		rootCheckTask.configure(task -> task.dependsOn(checkTask));
 
+		// apply and check read the output of the format task, so if the format task was excluded
+		// (e.g. `-x spotlessJava`) that output is stale and they must not run either (#2097)
+		String pathPrefix = project.getPath().equals(":") ? ":" : project.getPath() + ":";
+		project.getGradle().getTaskGraph().whenReady(graph -> {
+			if (!graph.hasTask(pathPrefix + taskName)) {
+				if (graph.hasTask(pathPrefix + taskName + APPLY)) {
+					applyTask.get().setEnabled(false);
+				}
+				if (graph.hasTask(pathPrefix + taskName + CHECK)) {
+					checkTask.get().setEnabled(false);
+				}
+			}
+		});
+
 		// create the diagnose task
 		TaskProvider<SpotlessDiagnoseTask> diagnoseTask = tasks.register(taskName + DIAGNOSE, SpotlessDiagnoseTask.class, task -> {
 			task.source = spotlessTask;
