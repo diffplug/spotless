@@ -1,5 +1,5 @@
 /*
- * Copyright 2023-2025 DiffPlug
+ * Copyright 2023-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@ package com.diffplug.spotless.gherkin;
 import java.io.Serial;
 import java.io.Serializable;
 
-public class GherkinUtilsConfig implements Serializable {
+public class GherkinFormatterConfig implements Serializable {
 	@Serial
 	private static final long serialVersionUID = 1L;
 
@@ -30,7 +30,7 @@ public class GherkinUtilsConfig implements Serializable {
 
 	final int indentSpaces;
 
-	public GherkinUtilsConfig(int indentSpaces) {
+	public GherkinFormatterConfig(int indentSpaces) {
 		this.indentSpaces = indentSpaces;
 	}
 

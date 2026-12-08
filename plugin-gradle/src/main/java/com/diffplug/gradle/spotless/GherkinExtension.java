@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2023 DiffPlug
+ * Copyright 2016-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@ package com.diffplug.gradle.spotless;
 import javax.inject.Inject;
 
 import com.diffplug.spotless.FormatterStep;
-import com.diffplug.spotless.gherkin.GherkinUtilsStep;
+import com.diffplug.spotless.gherkin.GherkinFormatterStep;
 
 public class GherkinExtension extends FormatExtension {
 	static final String NAME = "gherkin";
@@ -36,17 +36,17 @@ public class GherkinExtension extends FormatExtension {
 		super.setupTask(task);
 	}
 
-	public GherkinUtilsConfig gherkinUtils() {
-		return new GherkinUtilsConfig();
+	public GherkinFormatterConfig gherkinFormatter() {
+		return new GherkinFormatterConfig();
 	}
 
-	public class GherkinUtilsConfig {
+	public class GherkinFormatterConfig {
 		private String version;
 		private int indent;
 
-		public GherkinUtilsConfig() {
-			this.version = GherkinUtilsStep.defaultVersion();
-			this.indent = com.diffplug.spotless.gherkin.GherkinUtilsConfig.defaultIndentSpaces();
+		public GherkinFormatterConfig() {
+			this.version = GherkinFormatterStep.defaultVersion();
+			this.indent = com.diffplug.spotless.gherkin.GherkinFormatterConfig.defaultIndentSpaces();
 			addStep(createStep());
 		}
 
@@ -56,7 +56,7 @@ public class GherkinExtension extends FormatExtension {
 		}
 
 		private FormatterStep createStep() {
-			return GherkinUtilsStep.create(new com.diffplug.spotless.gherkin.GherkinUtilsConfig(indent), version, provisioner());
+			return GherkinFormatterStep.create(new com.diffplug.spotless.gherkin.GherkinFormatterConfig(indent), version, provisioner());
 		}
 	}
 
