@@ -34,7 +34,7 @@ class KtLintStepTest extends ResourceHarness {
 
 	@Test
 	void works2_0_0() {
-		FormatterStep step = KtLintStep.create("2.0.0-ALPHA-5", TestProvisioner.mavenCentral());
+		FormatterStep step = KtLintStep.create("2.0.0", TestProvisioner.mavenCentral());
 		StepHarnessWithFile.forStep(this, step)
 				.testResource("kotlin/ktlint/basic.dirty", "kotlin/ktlint/basic.clean")
 				.expectLintsOfResource("kotlin/ktlint/unsolvable.dirty").toBe("L1 ktlint(standard:no-empty-file) File 'unsolvable.dirty' should not be empty");

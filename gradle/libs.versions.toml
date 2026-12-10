@@ -4,7 +4,7 @@ durian = "1.2.0"
 selfie = "3.1.2"
 jackson = "2.23.0"
 ktlint = "1.8.0"
-ktlint2 = "2.0.0-ALPHA-5"
+ktlint2 = "2.0.0"
 javaparser = "3.28.2"
 
 [libraries]
