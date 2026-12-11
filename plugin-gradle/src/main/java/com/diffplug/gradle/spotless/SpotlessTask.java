@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 import org.eclipse.jgit.lib.ObjectId;
 import org.gradle.api.DefaultTask;
@@ -205,14 +206,15 @@ public abstract class SpotlessTask extends DefaultTask {
 	}
 
 	Formatter buildFormatter() {
-		if (!getAdditionalFormatterClasspath().isEmpty()) {
+		Set<File> additionalJars = getAdditionalFormatterClasspath().getFiles();
+		if (!additionalJars.isEmpty()) {
 			SpotlessTaskService taskService = getTaskService().getOrNull();
 			if (taskService != null) {
 				// additionalFormatterClasspath holds locally built project JARs whose
 				// URLClassLoader handles must be closed when the build finishes (see
-				// SpotlessTaskService#close). Setting the flag at execution time ensures
+				// SpotlessTaskService#close). Collecting them at execution time ensures
 				// this runs on both configuration-cache hits and misses.
-				taskService.clearCacheOnClose();
+				taskService.evictJarsOnClose(additionalJars);
 			}
 		}
 		return Formatter.builder()

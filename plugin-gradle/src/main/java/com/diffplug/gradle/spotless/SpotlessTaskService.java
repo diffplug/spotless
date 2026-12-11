@@ -22,7 +22,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.annotation.Nullable;
@@ -66,7 +68,7 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 	@Nullable GradleProvisioner.DedupingProvisioner predeclaredProvisioner;
 	@Nullable GradleProvisioner.DedupingP2Provisioner predeclaredP2Provisioner;
 	@Nullable RegisterDependenciesTask registerDependenciesTask;
-	private volatile boolean clearCacheOnClose;
+	private final Set<File> jarsToEvictOnClose = ConcurrentHashMap.newKeySet();
 
 	Provisioner provisionerFor(SpotlessExtension spotless) {
 		if (spotless instanceof SpotlessExtensionPredeclare) {
@@ -136,8 +138,8 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 		// NOOP
 	}
 
-	void clearCacheOnClose() {
-		clearCacheOnClose = true;
+	void evictJarsOnClose(Collection<File> jars) {
+		jarsToEvictOnClose.addAll(jars);
 	}
 
 	@Override
@@ -145,13 +147,14 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 		try {
 			ratchet.close();
 		} finally {
-			if (clearCacheOnClose) {
+			if (!jarsToEvictOnClose.isEmpty()) {
 				// SpotlessCache keeps FeatureClassLoader (URLClassLoader) instances open across
 				// builds in the Gradle daemon. Locally built project JARs live in mutable build/
-				// directories, so closing them at build end releases Windows file locks (for
-				// clean/rebuild) and prevents stale classloaders from accumulating after rebuilds.
-				// Builds without local project JARs skip this to keep SpotlessCache warm.
-				SpotlessCache.clearOnce(null);
+				// directories, so evicting their classloaders at build end releases Windows file
+				// locks (for clean/rebuild) and prevents stale classloaders from accumulating
+				// after rebuilds, while leaving unrelated formatters warm in SpotlessCache.
+				SpotlessCache.clearForJars(jarsToEvictOnClose);
+				jarsToEvictOnClose.clear();
 			}
 		}
 	}

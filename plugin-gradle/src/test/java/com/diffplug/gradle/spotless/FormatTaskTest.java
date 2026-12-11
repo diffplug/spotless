@@ -89,15 +89,19 @@ class FormatTaskTest extends ResourceHarness {
 	}
 
 	@Test
-	void testClearsSpotlessCacheOnCloseWhenAdditionalFormatterClasspathIsNonEmpty() throws Exception {
-		File dummyJar = setFile("dummy.jar").toContent("dummy");
-		JarState jarState = JarState.preserveOrder(List.of(dummyJar));
-		spotlessTask.getAdditionalFormatterClasspath().from(dummyJar);
+	void testEvictsOnlyMatchingJarsFromSpotlessCacheOnClose() throws Exception {
+		File localJar = setFile("local.jar").toContent("local");
+		File unrelatedJar = setFile("unrelated.jar").toContent("unrelated");
+		JarState localJarState = JarState.preserveOrder(List.of(localJar));
+		JarState unrelatedJarState = JarState.preserveOrder(List.of(unrelatedJar));
+		spotlessTask.getAdditionalFormatterClasspath().from(localJar);
 		try {
-			ClassLoader before = jarState.getClassLoader();
+			ClassLoader localBefore = localJarState.getClassLoader();
+			ClassLoader unrelatedBefore = unrelatedJarState.getClassLoader();
 			spotlessTask.buildFormatter().close();
 			taskService.close();
-			assertThat(jarState.getClassLoader()).isNotSameAs(before);
+			assertThat(localJarState.getClassLoader()).isNotSameAs(localBefore);
+			assertThat(unrelatedJarState.getClassLoader()).isSameAs(unrelatedBefore);
 		} finally {
 			SpotlessCache.clearOnce(null);
 		}

@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2025 DiffPlug
+ * Copyright 2016-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,15 +15,23 @@
  */
 package com.diffplug.spotless;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.Serializable;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -88,6 +96,56 @@ public final class SpotlessCache {
 			toDelete = new ArrayList<>(INSTANCE.cache.values());
 			INSTANCE.cache.clear();
 		}
+		closeAll(toDelete);
+	}
+
+	/**
+	 * Closes and removes any cached classloaders whose classpath contains at least one of the given jars.
+	 */
+	public static void clearForJars(Collection<File> jars) {
+		if (jars.isEmpty()) {
+			return;
+		}
+		Set<Path> targetPaths = new HashSet<>(jars.size());
+		for (File jar : jars) {
+			targetPaths.add(jar.toPath().toAbsolutePath().normalize());
+		}
+		List<URLClassLoader> toDelete = new ArrayList<>();
+		synchronized (INSTANCE) {
+			Iterator<Map.Entry<SerializedKey, URLClassLoader>> iterator = INSTANCE.cache.entrySet().iterator();
+			while (iterator.hasNext()) {
+				URLClassLoader classLoader = iterator.next().getValue();
+				if (containsAnyPath(classLoader, targetPaths)) {
+					toDelete.add(classLoader);
+					iterator.remove();
+				}
+			}
+		}
+		closeAll(toDelete);
+	}
+
+	private static boolean containsAnyPath(URLClassLoader classLoader, Set<Path> targetPaths) {
+		for (URL url : classLoader.getURLs()) {
+			Path path = toNormalizedPath(url);
+			if (path != null && targetPaths.contains(path)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static @Nullable Path toNormalizedPath(URL url) {
+		if (!"file".equalsIgnoreCase(url.getProtocol())) {
+			return null;
+		}
+		try {
+			return Path.of(url.toURI()).toAbsolutePath().normalize();
+		} catch (URISyntaxException | IllegalArgumentException e) {
+			return null;
+		}
+	}
+
+	private static void closeAll(List<URLClassLoader> toDelete) {
 		for (URLClassLoader classLoader : toDelete) {
 			try {
 				classLoader.close();
