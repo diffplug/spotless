@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2025 DiffPlug
+ * Copyright 2016-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,8 @@
  */
 package com.diffplug.gradle.spotless;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.io.File;
 import java.util.List;
 import java.util.Set;
@@ -24,25 +26,29 @@ import org.gradle.api.services.BuildServiceParameters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.diffplug.spotless.JarState;
 import com.diffplug.spotless.LineEnding;
 import com.diffplug.spotless.ResourceHarness;
+import com.diffplug.spotless.SpotlessCache;
 import com.diffplug.spotless.TestProvisioner;
 import com.diffplug.spotless.generic.ReplaceStep;
 
 class FormatTaskTest extends ResourceHarness {
 	private SpotlessTaskImpl spotlessTask;
+	private SpotlessTaskService taskService;
 
 	@BeforeEach
 	void createTask() {
 		Project project = TestProvisioner.gradleProject(rootFolder());
 		spotlessTask = project.getTasks().create("spotlessTaskUnderTest", SpotlessTaskImpl.class);
 		spotlessTask.setLineEndingsPolicy(project.provider(LineEnding.UNIX::createPolicy));
-		spotlessTask.init(GradleIntegrationHarness.providerOf(new SpotlessTaskService() {
+		taskService = new SpotlessTaskService() {
 			@Override
 			public BuildServiceParameters.None getParameters() {
 				return null;
 			}
-		}));
+		};
+		spotlessTask.init(GradleIntegrationHarness.providerOf(taskService));
 	}
 
 	@Test
@@ -66,5 +72,34 @@ class FormatTaskTest extends ResourceHarness {
 		Tasks.execute(spotlessTask);
 
 		assertFile(outputFile).hasContent("aple");
+	}
+
+	@Test
+	void testPreservesSpotlessCacheWhenAdditionalFormatterClasspathIsEmpty() throws Exception {
+		File dummyJar = setFile("dummy.jar").toContent("dummy");
+		JarState jarState = JarState.preserveOrder(List.of(dummyJar));
+		try {
+			ClassLoader before = jarState.getClassLoader();
+			spotlessTask.buildFormatter().close();
+			taskService.close();
+			assertThat(jarState.getClassLoader()).isSameAs(before);
+		} finally {
+			SpotlessCache.clearOnce(null);
+		}
+	}
+
+	@Test
+	void testClearsSpotlessCacheOnCloseWhenAdditionalFormatterClasspathIsNonEmpty() throws Exception {
+		File dummyJar = setFile("dummy.jar").toContent("dummy");
+		JarState jarState = JarState.preserveOrder(List.of(dummyJar));
+		spotlessTask.getAdditionalFormatterClasspath().from(dummyJar);
+		try {
+			ClassLoader before = jarState.getClassLoader();
+			spotlessTask.buildFormatter().close();
+			taskService.close();
+			assertThat(jarState.getClassLoader()).isNotSameAs(before);
+		} finally {
+			SpotlessCache.clearOnce(null);
+		}
 	}
 }

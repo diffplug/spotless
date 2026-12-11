@@ -205,6 +205,16 @@ public abstract class SpotlessTask extends DefaultTask {
 	}
 
 	Formatter buildFormatter() {
+		if (!getAdditionalFormatterClasspath().isEmpty()) {
+			SpotlessTaskService taskService = getTaskService().getOrNull();
+			if (taskService != null) {
+				// additionalFormatterClasspath holds locally built project JARs whose
+				// URLClassLoader handles must be closed when the build finishes (see
+				// SpotlessTaskService#close). Setting the flag at execution time ensures
+				// this runs on both configuration-cache hits and misses.
+				taskService.clearCacheOnClose();
+			}
+		}
 		return Formatter.builder()
 				.lineEndingsPolicy(getLineEndingsPolicy().get())
 				.encoding(Charset.forName(encoding))

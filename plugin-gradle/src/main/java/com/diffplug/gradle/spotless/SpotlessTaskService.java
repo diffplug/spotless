@@ -66,6 +66,7 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 	@Nullable GradleProvisioner.DedupingProvisioner predeclaredProvisioner;
 	@Nullable GradleProvisioner.DedupingP2Provisioner predeclaredP2Provisioner;
 	@Nullable RegisterDependenciesTask registerDependenciesTask;
+	private volatile boolean clearCacheOnClose;
 
 	Provisioner provisionerFor(SpotlessExtension spotless) {
 		if (spotless instanceof SpotlessExtensionPredeclare) {
@@ -135,12 +136,23 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 		// NOOP
 	}
 
+	void clearCacheOnClose() {
+		clearCacheOnClose = true;
+	}
+
 	@Override
 	public void close() {
 		try {
 			ratchet.close();
 		} finally {
-			SpotlessCache.clearOnce(null);
+			if (clearCacheOnClose) {
+				// SpotlessCache keeps FeatureClassLoader (URLClassLoader) instances open across
+				// builds in the Gradle daemon. Locally built project JARs live in mutable build/
+				// directories, so closing them at build end releases Windows file locks (for
+				// clean/rebuild) and prevents stale classloaders from accumulating after rebuilds.
+				// Builds without local project JARs skip this to keep SpotlessCache warm.
+				SpotlessCache.clearOnce(null);
+			}
 		}
 	}
 	// </GitRatchet>
