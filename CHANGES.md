@@ -13,6 +13,7 @@ We adhere to the [keepachangelog](https://keepachangelog.com/en/1.0.0/) format (
 ### Added
 - Add `sortMembersByName` option to `EclipseJdtFormatterStep`. If `false`, members of the same category (and visibility) keep their original relative order instead of being sorted alphabetically. Can be overridden per file with `// @SortMembers:sortByName=false`. ([#3184](https://github.com/diffplug/spotless/issues/3184))
 ### Fixed
+- Fix `expandWildcardImports` throwing `UnsupportedOperationException` ("is not a Reference Type") for classes that use type variables. ([#3230](https://github.com/diffplug/spotless/issues/3230))
 - Fix npm/node executable discovery treating a directory (e.g. an `npm` folder inside `NODE_PATH`) as an executable. ([#3190](https://github.com/diffplug/spotless/issues/3190))
 
 ## [4.12.0] - 2026-11-21
