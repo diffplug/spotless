@@ -78,6 +78,7 @@ Spotless supports all of Gradle's built-in performance features (incremental bui
   - [Requirements](#requirements)
   - [Git hook (optional)](#git-hook)
   - [Linting](#linting)
+  - [Non-converging files](#non-converging-files)
 - **Languages**
   - [Java](#java) ([removeUnusedImports](#removeunusedimports), [forbidWildcardImports](#forbidwildcardimports), [expandWildcardImports](#expandwildcardimports), [forbidModuleImports](#forbidmoduleimports), [shortenFullyQualifiedTypes](#shortenfullyqualifiedtypes), [replaceStaticImports](#replacestaticimports), [google-java-format](#google-java-format), [eclipse jdt](#eclipse-jdt), [clang-format](#clang-format), [prettier](#prettier), [palantir-java-format](#palantir-java-format), [prince-of-space](#prince-of-space), [formatAnnotations](#formatAnnotations), [cleanthat](#cleanthat), [tabletest-formatter](#tabletest-formatter), [IntelliJ IDEA](#intellij-idea))
   - [Groovy](#groovy) ([eclipse groovy](#eclipse-groovy))
@@ -211,6 +212,22 @@ spotless {
 ```
 
 Spotless is primarily a formatter, _not_ a linter. In our opinion, a linter is just a broken formatter. But formatters do break sometimes, and representing these failures as lints that can be suppressed is more useful than just giving up.
+
+### Non-converging files
+
+If a formatter cannot converge on a file (formatting it repeatedly never settles on a stable result), Spotless skips that file with a warning and `spotlessCheck` still passes, even though the file was never checked. `spotlessApply` cannot fix such a file either. To make a non-converging file fail the build instead, use `failOnNotConverging()`, available in every format:
+
+```gradle
+spotless {
+  markdown {
+    target '*.md'
+    flexmark()
+    failOnNotConverging() // a green spotlessCheck means every target file was actually checked
+  }
+}
+```
+
+Default is the old behavior (skip with a warning), so adding `failOnNotConverging()` cannot break an existing build unless it actually has a non-converging file. If you only want to investigate such a file, run `./gradlew spotlessDiagnose` ([PADDEDCELL.md](https://github.com/diffplug/spotless/blob/main/PADDEDCELL.md)).
 
 <a name="applying-to-java-source"></a>
 
