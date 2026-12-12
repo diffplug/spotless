@@ -113,7 +113,7 @@ public class ExpandWildcardsFormatterFunc implements FormatterFunc.NeedsFile {
 				final Map<ImportDeclaration, Set<ImportDeclaration>> importMap) {
 			// default imports
 			ResolvedType resolvedType = wrapUnsolvedSymbolException(n, ClassOrInterfaceType::resolve);
-			if (resolvedType.isReference()) {
+			if (resolvedType.isReferenceType()) {
 				matchTypeName(importMap, resolvedType.asReferenceType().getQualifiedName(), false);
 			}
 			super.visit(n, importMap);

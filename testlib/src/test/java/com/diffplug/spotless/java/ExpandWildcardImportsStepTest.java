@@ -161,6 +161,16 @@ public class ExpandWildcardImportsStepTest extends ResourceHarness {
 		StepHarness.forStep(step).testResource("java/expandwildcardimports/RecordUnformatted.test", "java/expandwildcardimports/RecordFormatted.test");
 	}
 
+	/** Regression test for <a href="https://github.com/diffplug/spotless/issues/3230">#3230</a>. */
+	@Test
+	void expandWildcardImports_givenTypeVariables_whenExpanding_thenSkipsTypeVariables() throws Exception {
+		// given: a generic class whose members are declared with type variables
+		FormatterStep step = ExpandWildcardImportsStep.create(Collections.emptySet(), TestProvisioner.mavenCentral());
+
+		// when / then
+		StepHarness.forStep(step).testResource("java/expandwildcardimports/GenericTypeVariableUnformatted.test", "java/expandwildcardimports/GenericTypeVariableFormatted.test");
+	}
+
 	@Test
 	void expandWildcardImports_givenPostJava11Syntax_whenExpanding_thenImportsUsedTypes() throws Exception {
 		// given: sealed interface, records, guarded and record-deconstruction patterns in a switch expression

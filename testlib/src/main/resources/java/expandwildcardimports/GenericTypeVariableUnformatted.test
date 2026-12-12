@@ -1,0 +1,12 @@
+package two;
+
+import java.util.*;
+
+public class Two<T> {
+	private T value;
+	private List<T> values = new ArrayList<>();
+
+	public <R> R convert(T input, Map<String, R> lookup) {
+		return lookup.get(String.valueOf(input));
+	}
+}
