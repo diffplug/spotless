@@ -1,5 +1,5 @@
 /*
- * Copyright 2022-2023 DiffPlug
+ * Copyright 2022-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,15 @@ class BufStepTest extends ResourceHarness {
 	void test() throws Exception {
 		try (StepHarnessWithFile harness = StepHarnessWithFile.forStep(this, BufStep.withVersion(BufStep.defaultVersion()).create())) {
 			harness.testResource("protobuf/buf/buf.proto", "protobuf/buf/buf.proto.clean");
+		}
+	}
+
+	@Test
+	void formatsFileLargerThanPipeBuffer() throws Exception {
+		// Exceed the usual 64 KiB pipe buffer without adding a large fixture.
+		String input = " ".repeat(256 * 1024) + getTestResource("protobuf/buf/buf.proto");
+		try (StepHarnessWithFile harness = StepHarnessWithFile.forStep(this, BufStep.withVersion(BufStep.defaultVersion()).create())) {
+			harness.test("large.proto", input, getTestResource("protobuf/buf/buf.proto.clean"));
 		}
 	}
 }

@@ -101,12 +101,13 @@ public final class BufStep {
 			this.exe = Objects.requireNonNull(exeAbsPath);
 		}
 
-		String format(ProcessRunner runner, String input, File file) throws IOException, InterruptedException {
+		String format(ProcessRunner runner, String ignored, File file) throws IOException, InterruptedException {
 			if (exeAbsPath == null) {
 				exeAbsPath = exe.confirmVersionAndGetAbsolutePath();
 			}
+			// Buf reads the file by path. Writing it to stdin too can break the pipe on large files.
 			List<String> args = List.of(exeAbsPath, "format", file.getAbsolutePath());
-			return runner.exec(input.getBytes(StandardCharsets.UTF_8), args).assertExitZero(StandardCharsets.UTF_8);
+			return runner.exec(args).assertExitZero(StandardCharsets.UTF_8);
 		}
 
 		FormatterFunc.Closeable toFunc() {
