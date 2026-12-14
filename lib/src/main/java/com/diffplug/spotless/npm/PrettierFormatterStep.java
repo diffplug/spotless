@@ -142,7 +142,11 @@ public final class PrettierFormatterStep {
 
 		private String assertFilepathInConfigOptions(File file) {
 			// if it is already in the options, we do nothing
-			if (prettierConfigOptions.contains("\"filepath\"") || prettierConfigOptions.contains("\"parser\"")) {
+			if (prettierConfigOptions.contains("\"filepath\"")) {
+				return prettierConfigOptions;
+			}
+			// an explicit parser needs no filepath, except "typescript", which uses it to tell .ts from .tsx
+			if (prettierConfigOptions.contains("\"parser\"") && !prettierConfigOptions.contains("\"parser\":\"typescript\"")) {
 				return prettierConfigOptions;
 			}
 			// if the file has no name, we  cannot use it
@@ -152,7 +156,7 @@ public final class PrettierFormatterStep {
 			// if it is not there, we add it at the beginning of the Options
 			final int startOfConfigOption = prettierConfigOptions.indexOf('{');
 			final boolean hasAnyConfigOption = prettierConfigOptions.indexOf(':', startOfConfigOption + 1) != -1;
-			final String filePathOption = "\"filepath\":\"" + file.getName() + "\"";
+			final String filePathOption = "\"filepath\":" + JsonEscaper.jsonEscape(file.getName());
 			return "{" + filePathOption + (hasAnyConfigOption ? "," : "") + prettierConfigOptions.substring(startOfConfigOption + 1);
 		}
 	}
