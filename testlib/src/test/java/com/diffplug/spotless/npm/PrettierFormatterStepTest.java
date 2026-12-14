@@ -24,6 +24,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -125,6 +127,45 @@ class PrettierFormatterStepTest extends NpmFormatterStepCommonTests {
 
 			try (StepHarnessWithFile stepHarness = StepHarnessWithFile.forStep(this, formatterStep)) {
 				stepHarness.testResource("test.json", dirtyFile, cleanFile);
+			}
+		}
+
+		@ParameterizedTest(name = "{index}: filename is passed with the typescript parser with prettier {0}")
+		@ValueSource(strings = {PRETTIER_VERSION_2, PRETTIER_VERSION_3})
+		void filenameIsPassedWithTypescriptParser(String prettierVersion) throws Exception {
+			final FormatterStep formatterStep = PrettierFormatterStep.create(
+					ImmutableMap.of("prettier", prettierVersion),
+					TestProvisioner.mavenCentral(),
+					projectDir(),
+					buildDir(),
+					null,
+					npmPathResolver(),
+					new PrettierConfig(null, ImmutableMap.of("parser", "typescript")));
+
+			// .tsx needs the comma in <T,>, .ts doesn't
+			final String ts = "const identity = <T>(value: T) => value;\n";
+			final String tsx = "const identity = <T,>(value: T) => value;\n";
+			try (StepHarnessWithFile stepHarness = StepHarnessWithFile.forStep(this, formatterStep)) {
+				stepHarness.test("test.ts", ts, ts);
+				stepHarness.test("test.tsx", tsx, tsx);
+			}
+		}
+
+		@Test
+		@DisabledOnOs(OS.WINDOWS) // Windows doesn't allow quotes in filenames
+		void filenameIsEscaped() throws Exception {
+			final FormatterStep formatterStep = PrettierFormatterStep.create(
+					ImmutableMap.of("prettier", PRETTIER_VERSION_3),
+					TestProvisioner.mavenCentral(),
+					projectDir(),
+					buildDir(),
+					null,
+					npmPathResolver(),
+					new PrettierConfig(null, ImmutableMap.of("parser", "typescript")));
+
+			final String ts = "const identity = <T>(value: T) => value;\n";
+			try (StepHarnessWithFile stepHarness = StepHarnessWithFile.forStep(this, formatterStep)) {
+				stepHarness.test("quote\".ts", ts, ts);
 			}
 		}
 
