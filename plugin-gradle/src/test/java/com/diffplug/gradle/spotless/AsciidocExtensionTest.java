@@ -52,7 +52,7 @@ class AsciidocExtensionTest extends GradleIntegrationHarness {
 								spotless {
 								    asciidoc {
 								        target 'test.adoc'
-										adocfmt('0.3.1')
+										adocfmt('0.4.0')
 										  .normalizeSetextHeadings(true)
 										  .collapseConsecutiveBlankLines(true)
 										  .oneSentencePerLine(true)
@@ -61,6 +61,7 @@ class AsciidocExtensionTest extends GradleIntegrationHarness {
 										  .titleCase(true)
 										  .removeTrailingWhitespace(true)
 										  .normalizeListBullets(true)
+										  .listBullet('HYPHEN')
 										  .normalizeOrderedListMarkers(true)
 										  .ensureHeadingBlankLines(true)
 										  .ensureSourceDelimiters(true)

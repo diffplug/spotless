@@ -93,6 +93,12 @@ public class AsciidocExtension extends FormatExtension {
 			return this;
 		}
 
+		public AdocfmtFormatterConfig listBullet(String listBullet) {
+			config.listBullet = listBullet;
+			replaceStep(AdocfmtStep.create(version, provisioner(), config));
+			return this;
+		}
+
 		public AdocfmtFormatterConfig normalizeOrderedListMarkers(boolean normalizeOrderedListMarkers) {
 			config.normalizeOrderedListMarkers = normalizeOrderedListMarkers;
 			replaceStep(AdocfmtStep.create(version, provisioner(), config));

@@ -15,6 +15,9 @@
  */
 package com.diffplug.spotless.asciidoc;
 
+import java.io.File;
+
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import com.diffplug.spotless.FormatterStep;
@@ -55,11 +58,43 @@ class AdocfmtStepTest extends ResourceHarness {
 	}
 
 	@Test
+	void hyphenListBullets() {
+		AdocfmtConfig config = new AdocfmtConfig();
+		config.normalizeListBullets = true;
+		config.listBullet = "HYPHEN";
+		FormatterStep step = AdocfmtStep.create(AdocfmtStep.defaultVersion(), TestProvisioner.mavenCentral(), config);
+		StepHarness.forStep(step).testResource("asciidoc/adocfmt/dirty.adoc", "asciidoc/adocfmt/clean_hyphen_bullets.adoc");
+	}
+
+	@Test
+	void formattingOffRegionsAndFrontMatterAreKept() {
+		FormatterStep step = AdocfmtStep.create(TestProvisioner.mavenCentral());
+		StepHarness.forStep(step).testResource("asciidoc/adocfmt/dirty_formatting_off.adoc", "asciidoc/adocfmt/clean_formatting_off.adoc");
+	}
+
+	@Test
+	void listBulletRequiresAdocfmt040() {
+		AdocfmtConfig config = new AdocfmtConfig();
+		config.normalizeListBullets = true;
+		config.listBullet = "HYPHEN";
+		FormatterStep step = AdocfmtStep.create("0.3.2", TestProvisioner.mavenCentral(), config);
+		Assertions.assertThatThrownBy(() -> step.format("= Title\n", new File("")))
+				.hasStackTraceContaining("listBullet requires adocfmt 0.4.0 or later");
+	}
+
+	@Test
+	void defaultListBulletWorksWithOlderVersions() {
+		FormatterStep step = AdocfmtStep.create("0.3.2", TestProvisioner.mavenCentral());
+		StepHarness.forStep(step).testResource("asciidoc/adocfmt/dirty.adoc", "asciidoc/adocfmt/clean_minimal.adoc");
+	}
+
+	@Test
 	void equality() {
 		new SerializableEqualityTester() {
 			// fields drive create(); never mutate a config object after passing it to create()
 			boolean titleCase = false;
 			boolean normalizeListBullets = false;
+			String listBullet = "ASTERISK";
 			boolean formatTables = true;
 			String tableLayout = "AUTO";
 
@@ -75,6 +110,9 @@ class AdocfmtStepTest extends ResourceHarness {
 				normalizeListBullets = true;
 				api.areDifferentThan();
 				normalizeListBullets = false;
+				listBullet = "HYPHEN";
+				api.areDifferentThan();
+				listBullet = "ASTERISK";
 				formatTables = false;
 				api.areDifferentThan();
 				formatTables = true;
@@ -87,6 +125,7 @@ class AdocfmtStepTest extends ResourceHarness {
 				AdocfmtConfig config = new AdocfmtConfig();
 				config.titleCase = titleCase;
 				config.normalizeListBullets = normalizeListBullets;
+				config.listBullet = listBullet;
 				config.formatTables = formatTables;
 				config.tableLayout = tableLayout;
 				return AdocfmtStep.create(AdocfmtStep.defaultVersion(), TestProvisioner.mavenCentral(), config);
