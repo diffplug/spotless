@@ -38,7 +38,7 @@ public class AdocfmtMavenTest extends MavenIntegrationHarness {
 		writePomWithAsciidocSteps(
 				"""
 						<adocfmt>
-						  <version>0.3.1</version> <!-- optional -->
+						  <version>0.4.0</version> <!-- optional -->
 						  <normalizeSetextHeadings>true</normalizeSetextHeadings>
 						  <collapseConsecutiveBlankLines>true</collapseConsecutiveBlankLines>
 						  <oneSentencePerLine>true</oneSentencePerLine>
@@ -47,6 +47,7 @@ public class AdocfmtMavenTest extends MavenIntegrationHarness {
 						  <titleCase>true</titleCase>
 						  <removeTrailingWhitespace>true</removeTrailingWhitespace>
 						  <normalizeListBullets>true</normalizeListBullets>
+						  <listBullet>HYPHEN</listBullet>
 						  <normalizeOrderedListMarkers>true</normalizeOrderedListMarkers>
 						  <ensureHeadingBlankLines>true</ensureHeadingBlankLines>
 						  <ensureSourceDelimiters>true</ensureSourceDelimiters>

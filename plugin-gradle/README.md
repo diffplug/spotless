@@ -1029,7 +1029,7 @@ spotless {
 [homepage](https://github.com/dheid/adocfmt). [available versions](https://search.maven.org/artifact/org.drjekyll/adocfmt).
 
 ```gradle
-adocfmt('0.3.1') // version is optional
+adocfmt('0.4.0') // version is optional
   .normalizeSetextHeadings(false)       // convert === underlines to ATX == (default: false)
   .collapseConsecutiveBlankLines(true)  // max 1 blank line (default: true)
   .oneSentencePerLine(false)            // each sentence on its own line (default: false)
@@ -1037,7 +1037,8 @@ adocfmt('0.3.1') // version is optional
   .removeTrailingHeaderEqualsSign(true) // == Title == -> == Title (default: true)
   .titleCase(false)                     // Title Case headings (default: false)
   .removeTrailingWhitespace(true)       // trim end of line (default: true)
-  .normalizeListBullets(false)          // - -> * (default: false)
+  .normalizeListBullets(false)          // unify list bullets to listBullet (default: false)
+  .listBullet('ASTERISK')               // ASTERISK or HYPHEN, needs adocfmt 0.4.0+ (default: ASTERISK)
   .normalizeOrderedListMarkers(false)   // 1. -> . (default: false)
   .ensureHeadingBlankLines(true)        // blank line before/after headings (default: true)
   .ensureSourceDelimiters(false)        // wrap [source] in ---- (default: false)
@@ -1048,6 +1049,18 @@ adocfmt('0.3.1') // version is optional
 ```
 
 Options default to `true` or `false` as shown above. This formatter is designed to help you maintain a clean, consistent AsciiDoc structure. Surface-altering options like `oneSentencePerLine` and `normalizeSetextHeadings` default to `false` so that zero-config formatting is conservative; opt in explicitly if you want those transforms.
+
+Some content is never touched: verbatim blocks (`----`, `....`, `++++`, `////`), comments and, since adocfmt 0.4.0, YAML front matter at the top of the document (as used by Jekyll and Antora) and everything between the line comments `// adocfmt-off` and `// adocfmt-on`:
+
+```asciidoc
+// adocfmt-off
+|===
+|kept|exactly as written
+|===
+// adocfmt-on
+```
+
+See the [adocfmt documentation](https://github.com/dheid/adocfmt#code-style) for a before/after example of every option.
 
 <a name="sql-dbeaver"></a>
 <a name="applying-dbeaver-to-sql-scripts"></a>

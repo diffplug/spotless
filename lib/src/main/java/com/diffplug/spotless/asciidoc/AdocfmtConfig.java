@@ -31,6 +31,7 @@ public class AdocfmtConfig implements Serializable {
 	public boolean titleCase = false;
 	public boolean removeTrailingWhitespace = true;
 	public boolean normalizeListBullets = false;
+	public String listBullet = "ASTERISK";
 	public boolean normalizeOrderedListMarkers = false;
 	public boolean ensureHeadingBlankLines = true;
 	public boolean ensureSourceDelimiters = false;
@@ -55,6 +56,7 @@ public class AdocfmtConfig implements Serializable {
 				&& titleCase == other.titleCase
 				&& removeTrailingWhitespace == other.removeTrailingWhitespace
 				&& normalizeListBullets == other.normalizeListBullets
+				&& Objects.equals(listBullet, other.listBullet)
 				&& normalizeOrderedListMarkers == other.normalizeOrderedListMarkers
 				&& ensureHeadingBlankLines == other.ensureHeadingBlankLines
 				&& ensureSourceDelimiters == other.ensureSourceDelimiters
@@ -68,7 +70,7 @@ public class AdocfmtConfig implements Serializable {
 	public int hashCode() {
 		return Objects.hash(normalizeSetextHeadings, collapseConsecutiveBlankLines, oneSentencePerLine,
 				normalizeBlockDelimiters, removeTrailingHeaderEqualsSign, titleCase, removeTrailingWhitespace,
-				normalizeListBullets, normalizeOrderedListMarkers, ensureHeadingBlankLines, ensureSourceDelimiters,
+				normalizeListBullets, listBullet, normalizeOrderedListMarkers, ensureHeadingBlankLines, ensureSourceDelimiters,
 				formatTables, tableLayout, tableMaxLineWidth, tableBlankLines);
 	}
 }

@@ -33,6 +33,7 @@ public final class AdocfmtStep implements Serializable {
 	private static final long serialVersionUID = 1L;
 	private static final String NAME = "adocfmt";
 	private static final String MAVEN_COORDINATE = "org.drjekyll:adocfmt:";
+	private static final String DEFAULT_LIST_BULLET = "ASTERISK";
 
 	private final String version;
 	private final AdocfmtConfig config;
@@ -98,6 +99,7 @@ public final class AdocfmtStep implements Serializable {
 			builder = builderClass.getMethod("titleCase", boolean.class).invoke(builder, config.titleCase);
 			builder = builderClass.getMethod("removeTrailingWhitespace", boolean.class).invoke(builder, config.removeTrailingWhitespace);
 			builder = builderClass.getMethod("normalizeListBullets", boolean.class).invoke(builder, config.normalizeListBullets);
+			builder = applyListBullet(classLoader, builder);
 			builder = builderClass.getMethod("normalizeOrderedListMarkers", boolean.class).invoke(builder, config.normalizeOrderedListMarkers);
 			builder = builderClass.getMethod("ensureHeadingBlankLines", boolean.class).invoke(builder, config.ensureHeadingBlankLines);
 			builder = builderClass.getMethod("ensureSourceDelimiters", boolean.class).invoke(builder, config.ensureSourceDelimiters);
@@ -126,6 +128,25 @@ public final class AdocfmtStep implements Serializable {
 					throw ThrowingEx.unwrapCause(e);
 				}
 			};
+		}
+
+		/** {@code listBullet} exists since adocfmt 0.4.0; older versions always use the default {@code ASTERISK}. */
+		private Object applyListBullet(ClassLoader classLoader, Object builder) throws ReflectiveOperationException {
+			if (config.listBullet == null) {
+				return builder;
+			}
+			final Class<?> listBulletClass;
+			try {
+				listBulletClass = classLoader.loadClass("org.drjekyll.adocfmt.ListBullet");
+			} catch (ClassNotFoundException e) {
+				if (DEFAULT_LIST_BULLET.equals(config.listBullet.toUpperCase(Locale.ROOT))) {
+					return builder;
+				}
+				throw new IllegalArgumentException("listBullet requires adocfmt 0.4.0 or later, but version " + version + " is used", e);
+			}
+			@SuppressWarnings({"rawtypes", "unchecked"})
+			final Object listBulletEnum = Enum.valueOf((Class<Enum>) listBulletClass, config.listBullet.toUpperCase(Locale.ROOT));
+			return builder.getClass().getMethod("listBullet", listBulletClass).invoke(builder, listBulletEnum);
 		}
 	}
 }

@@ -894,15 +894,16 @@ Additionally, `editorConfigOverride` options will override what's supplied in `.
 
 ```xml
 <adocfmt>
-  <version>0.3.1</version> <!-- optional -->
-  <normalizeSetextHeadings>true</normalizeSetextHeadings>       <!-- convert === underlines to ATX == (default: true) -->
+  <version>0.4.0</version> <!-- optional -->
+  <normalizeSetextHeadings>false</normalizeSetextHeadings>      <!-- convert === underlines to ATX == (default: false) -->
   <collapseConsecutiveBlankLines>true</collapseConsecutiveBlankLines> <!-- max 1 blank line (default: true) -->
-  <oneSentencePerLine>true</oneSentencePerLine>            <!-- each sentence on its own line (default: true) -->
+  <oneSentencePerLine>false</oneSentencePerLine>           <!-- each sentence on its own line (default: false) -->
   <normalizeBlockDelimiters>true</normalizeBlockDelimiters>      <!-- exactly 4 characters (e.g. ----) (default: true) -->
   <removeTrailingHeaderEqualsSign>true</removeTrailingHeaderEqualsSign> <!-- == Title == -> == Title (default: true) -->
   <titleCase>false</titleCase>                     <!-- Title Case headings (default: false) -->
   <removeTrailingWhitespace>true</removeTrailingWhitespace>      <!-- trim end of line (default: true) -->
-  <normalizeListBullets>false</normalizeListBullets>          <!-- - -> * (default: false) -->
+  <normalizeListBullets>false</normalizeListBullets>          <!-- unify list bullets to <listBullet> (default: false) -->
+  <listBullet>ASTERISK</listBullet>                  <!-- ASTERISK or HYPHEN, needs adocfmt 0.4.0+ (default: ASTERISK) -->
   <normalizeOrderedListMarkers>false</normalizeOrderedListMarkers>   <!-- 1. -> . (default: false) -->
   <ensureHeadingBlankLines>true</ensureHeadingBlankLines>       <!-- blank line before/after headings (default: true) -->
   <ensureSourceDelimiters>false</ensureSourceDelimiters>        <!-- wrap [source] in ---- (default: false) -->
@@ -913,7 +914,19 @@ Additionally, `editorConfigOverride` options will override what's supplied in `.
 </adocfmt>
 ```
 
-Options default to `true` or `false` as shown above. This formatter is opinionated and designed to help you maintain a clean, consistent AsciiDoc structure. For example, `<oneSentencePerLine>` is a highly recommended practice in the AsciiDoc community for better version control diffs.
+Options default to `true` or `false` as shown above. This formatter is designed to help you maintain a clean, consistent AsciiDoc structure. Surface-altering options like `<oneSentencePerLine>` and `<normalizeSetextHeadings>` default to `false` so that zero-config formatting is conservative; opt in explicitly if you want those transforms. `<oneSentencePerLine>` is a highly recommended practice in the AsciiDoc community for better version control diffs.
+
+Some content is never touched: verbatim blocks (`----`, `....`, `++++`, `////`), comments and, since adocfmt 0.4.0, YAML front matter at the top of the document (as used by Jekyll and Antora) and everything between the line comments `// adocfmt-off` and `// adocfmt-on`:
+
+```asciidoc
+// adocfmt-off
+|===
+|kept|exactly as written
+|===
+// adocfmt-on
+```
+
+See the [adocfmt documentation](https://github.com/dheid/adocfmt#code-style) for a before/after example of every option.
 
 ## SQL
 

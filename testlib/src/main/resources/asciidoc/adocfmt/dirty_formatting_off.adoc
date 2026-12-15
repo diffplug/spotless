@@ -1,0 +1,18 @@
+---
+title:   Front   matter   
+---
+= Document  Title  =
+
+
+// adocfmt-off
+|===
+|a|b
+|===
+
+
+Keep   this   ==   as is  
+// adocfmt-on
+
+
+== Section ==   
+Text.  

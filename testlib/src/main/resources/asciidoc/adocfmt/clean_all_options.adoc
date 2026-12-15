@@ -39,12 +39,12 @@ TIP: If you want the HTML to have the familiar AsciiDoc Python style, load the a
 == First Steps with AsciiDoc
 
 .Inline Markup
-* underlines around a phrase place _emphasis_
-* astericks around a phrase make the text *bold*
-* double astericks around one or more **l**etters in a word make those letters bold
-* double underscore around a __sub__string in a word emphasizes that substring
-* use carrots around characters to make them ^super^script
-* use tildes around characters to make them ~sub~script
+- underlines around a phrase place _emphasis_
+- astericks around a phrase make the text *bold*
+- double astericks around one or more **l**etters in a word make those letters bold
+- double underscore around a __sub__string in a word emphasizes that substring
+- use carrots around characters to make them ^super^script
+- use tildes around characters to make them ~sub~script
 ifdef::basebackend-html[* to pass through +++<b>HTML</b>+++ directly, surround the text with triple plus]
 ifdef::basebackend-docbook[* to pass through +++<constant>XML</constant>+++ directly, surround the text with triple plus]
 
@@ -69,11 +69,11 @@ and continue typing on the next line.
 === Lists Upon Lists
 
 .Adjacent Lists
-* this list
-* should join
+- this list
+- should join
 
-* to have
-* four items
+- to have
+- four items
 
 ifdef::env-github[]
 ++++
@@ -105,15 +105,14 @@ definition line two
 This should be a standalone paragraph, not grabbed by the definition list.
 
 [[nested]]
-* first level
-written on two lines
-* first level
+- first level written on two lines
+- first level
 +
 ....
 with this literal text
 ....
 
-* first level
+- first level
 
  with more literal text
 

@@ -52,6 +52,9 @@ public class Adocfmt implements FormatterStepFactory {
 	private Boolean normalizeListBullets;
 
 	@Parameter
+	private String listBullet;
+
+	@Parameter
 	private Boolean normalizeOrderedListMarkers;
 
 	@Parameter
@@ -92,6 +95,8 @@ public class Adocfmt implements FormatterStepFactory {
 			adocfmtConfig.removeTrailingWhitespace = removeTrailingWhitespace;
 		if (normalizeListBullets != null)
 			adocfmtConfig.normalizeListBullets = normalizeListBullets;
+		if (listBullet != null)
+			adocfmtConfig.listBullet = listBullet;
 		if (normalizeOrderedListMarkers != null)
 			adocfmtConfig.normalizeOrderedListMarkers = normalizeOrderedListMarkers;
 		if (ensureHeadingBlankLines != null)
