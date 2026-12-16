@@ -186,6 +186,46 @@ class ExpandWildcardImportsStepTest extends MavenIntegrationHarness {
 	}
 
 	/**
+	 * Tests that types from a {@code test-jar} dependency are resolved for wildcard import expansion.
+	 */
+	@Test
+	void expandWildcardImports_withTestJarDependency() throws Exception {
+		setupLocalMavenRepo();
+
+		mavenRunner().withArguments(
+				"install:install-file",
+				"-Dfile=test-annotation-lib.jar",
+				"-DgroupId=com.example",
+				"-DartifactId=test-annotation-tests",
+				"-Dversion=1.0.0",
+				"-Dpackaging=jar",
+				"-Dclassifier=tests").runNoError();
+
+		String projectDeps = """
+				<dependency>
+				  <groupId>com.example</groupId>
+				  <artifactId>test-annotation-tests</artifactId>
+				  <version>1.0.0</version>
+				  <type>test-jar</type>
+				</dependency>
+				""";
+
+		writePomWithProjectDeps("<java><expandWildcardImports/></java>", projectDeps);
+
+		setFile("src/main/java/foo/bar/AnotherClassInSamePackage.java")
+				.toResource("java/expandwildcardimports/AnotherClassInSamePackage.test");
+		setFile("src/main/java/foo/bar/baz/AnotherImportedClass.java")
+				.toResource("java/expandwildcardimports/AnotherImportedClass.test");
+
+		String path = "src/main/java/foo/bar/JavaClassWithWildcards.java";
+		setFile(path).toResource("java/expandwildcardimports/JavaClassWithWildcardsUnformatted.test");
+
+		mavenRunner().withArguments("spotless:apply").runNoError();
+
+		assertFile(path).sameAsResource("java/expandwildcardimports/JavaClassWithWildcardsFormatted.test");
+	}
+
+	/**
 	 * Regression test for <a href="https://github.com/diffplug/spotless/issues/2946">#2946</a>:
 	 * a reactor where module {@code two} depends on module {@code one}, and {@code two}
 	 * contains a record using a wildcard import.
