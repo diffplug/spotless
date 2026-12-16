@@ -31,7 +31,9 @@ import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.Artifact;
+import org.eclipse.aether.artifact.ArtifactType;
 import org.eclipse.aether.artifact.DefaultArtifact;
+import org.eclipse.aether.artifact.DefaultArtifactType;
 import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.graph.Dependency;
 import org.eclipse.aether.graph.Exclusion;
@@ -98,7 +100,7 @@ public class ArtifactResolver {
 	public Set<File> resolveProjectDependencies(MavenProject project, List<RemoteRepository> artifactRepositories) {
 		List<Dependency> dependencies = project.getDependencies().stream()
 				.map(d -> new Dependency(
-						new DefaultArtifact(d.getGroupId(), d.getArtifactId(), d.getClassifier(), d.getType(), d.getVersion()),
+						new DefaultArtifact(d.getGroupId(), d.getArtifactId(), d.getClassifier(), null, d.getVersion(), artifactType(d.getType())),
 						d.getScope()))
 				.collect(toList());
 
@@ -117,6 +119,11 @@ public class ArtifactResolver {
 				.map(Artifact::getFile)
 				.filter(Objects::nonNull)
 				.collect(toSet());
+	}
+
+	private ArtifactType artifactType(String type) {
+		ArtifactType artifactType = session.getArtifactTypeRegistry().get(type);
+		return artifactType != null ? artifactType : new DefaultArtifactType(type);
 	}
 
 	private void logResolved(ArtifactResult artifactResult) {
