@@ -530,6 +530,20 @@ public class FormatExtension {
 	}
 
 	/**
+	 * A custom formatter which can be serialized for Gradle's caches.
+	 */
+	@FunctionalInterface
+	public interface SerializableFormatterFunc extends FormatterFunc, Serializable {}
+
+	/**
+	 * Adds a custom step from a serializable lambda, including Kotlin DSL lambdas.
+	 * Any values captured by the lambda must also be serializable.
+	 */
+	public void custom(String name, SerializableFormatterFunc formatter) {
+		custom(name, (FormatterFunc) formatter);
+	}
+
+	/**
 	 * Adds a custom step. Receives a string with unix-newlines, must return a
 	 * string with unix newlines.
 	 */
