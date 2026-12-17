@@ -215,6 +215,10 @@ public class MavenIntegrationHarness extends ResourceHarness {
 		writePom(groupWithSteps("go", including("**/*.go"), steps));
 	}
 
+	protected void writePomWithRustSteps(String... steps) throws IOException {
+		writePom(groupWithSteps("rust", including("**/*.rs"), steps));
+	}
+
 	protected void writePom(String... configuration) throws IOException {
 		writePom(null, configuration, null, null);
 	}
