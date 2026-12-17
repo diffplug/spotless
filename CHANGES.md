@@ -12,6 +12,7 @@ We adhere to the [keepachangelog](https://keepachangelog.com/en/1.0.0/) format (
 ## [Unreleased]
 ### Added
 - Add `sortMembersByName` option to `EclipseJdtFormatterStep`. If `false`, members of the same category (and visibility) keep their original relative order instead of being sorted alphabetically. Can be overridden per file with `// @SortMembers:sortByName=false`. ([#3184](https://github.com/diffplug/spotless/issues/3184))
+- Add `RustfmtStep` to format Rust via [rustfmt](https://github.com/rust-lang/rustfmt). ([#PR_NUMBER_PLACEHOLDER](https://github.com/diffplug/spotless/pull/PR_NUMBER_PLACEHOLDER))
 ### Fixed
 - Fix npm/node executable discovery treating a directory (e.g. an `npm` folder inside `NODE_PATH`) as an executable. ([#3190](https://github.com/diffplug/spotless/issues/3190))
 
