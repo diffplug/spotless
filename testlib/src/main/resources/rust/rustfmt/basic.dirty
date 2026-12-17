@@ -1,0 +1,15 @@
+use std::collections::HashMap;
+
+pub struct Inventory{items:HashMap<String,u32>,capacity:u32}
+
+impl Inventory{
+pub fn new(capacity:u32)->Inventory{Inventory{items:HashMap::new(),capacity:capacity}}
+
+    pub fn add(&mut self,name:&str,count:u32)->Result<u32,String>{
+        let total:u32=self.items.values().sum();
+        if total+count>self.capacity{return Err(format!("cannot add {} of {}: only {} of {} slots are free",count,name,self.capacity-total,self.capacity));}
+        let entry=self.items.entry(name.to_string()).or_insert(0);
+            *entry+=count;
+        Ok(*entry)
+    }
+}

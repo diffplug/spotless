@@ -1,0 +1,3 @@
+async fn answer()->u32{42}
+
+async fn doubled()->u32{let value=answer().await;value*2}

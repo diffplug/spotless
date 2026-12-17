@@ -8,7 +8,7 @@ plugins {
 }
 
 // See com.diffplug.spotless.tag package for available JUnit 5 @Tag annotations
-val special = listOf("black", "buf", "clang", "gofmt", "idea", "npm", "shfmt")
+val special = listOf("black", "buf", "clang", "gofmt", "idea", "npm", "rustfmt", "shfmt")
 
 tasks.withType<Test>().configureEach {
   if (isCiServer) {
