@@ -250,6 +250,12 @@ public abstract class SpotlessExtension {
 		format(GoExtension.NAME, GoExtension.class, closure);
 	}
 
+	/** Configures the special Rust-specific extension. */
+	public void rust(Action<RustExtension> closure) {
+		requireNonNull(closure);
+		format(RustExtension.NAME, RustExtension.class, closure);
+	}
+
 	/** Configures the special CSS-specific extension. */
 	public void css(Action<CssExtension> closure) {
 		requireNonNull(closure);

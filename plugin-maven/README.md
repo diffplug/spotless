@@ -57,6 +57,7 @@ user@machine repo % mvn spotless:check
   - [YAML](#yaml)
   - [Gherkin](#gherkin)
   - [Go](#go)
+  - [Rust](#rust) ([rustfmt](#rustfmt))
   - [RDF](#RDF)
   - [Protobuf](#protobuf) ([buf](#buf), [clang-format](#clang))
   - Multiple languages
@@ -1479,6 +1480,41 @@ Standard Go formatter, part of Go distribution.
   <version>go1.25.1</version>                 <!-- Explicitly allow "any found version" with '*'. -->
   <goExecutablePath>/opt/sdks/go1.25.1/bin/go</goExecutablePath>
 </gofmt>
+```
+
+## Rust
+
+- `com.diffplug.spotless.maven.FormatterFactory.addStepFactory(FormatterStepFactory)` [code](https://github.com/diffplug/spotless/blob/main/plugin-maven/src/main/java/com/diffplug/spotless/maven/rust/Rust.java)
+
+```xml
+<configuration>
+  <rust>
+    <includes>     <!-- You have to set the target manually -->
+      <include>src/**/*.rs</include>
+    </includes>
+
+    <rustfmt />    <!-- has its own section below -->
+  </rust>
+</configuration>
+```
+
+### rustfmt
+
+[homepage](https://github.com/rust-lang/rustfmt). [changelog](https://github.com/rust-lang/rustfmt/blob/main/CHANGELOG.md).
+
+`rustfmt` runs in each file's directory, so it finds `rustfmt.toml` the same way `cargo fmt` does.
+
+- A `rustfmt.toml` found that way is not part of the up-to-date check. Use `configFile` if changes to it must trigger reformatting.
+- With `configFile` set, a `rustfmt.toml` nearer to a file is not used (unlike `cargo fmt`).
+- `rustfmt` assumes edition 2015 unless `rustfmt.toml` sets one, so set `edition` for newer code.
+
+```xml
+<rustfmt>
+  <version>1.11.0</version>                                   <!-- optional: the version printed by `rustfmt --version`. Explicitly allow "any found version" with '*'. -->
+  <edition>2021</edition>                                     <!-- optional: the Rust edition of your code -->
+  <configFile>${project.basedir}/rustfmt.toml</configFile>    <!-- optional: the config file to use -->
+  <pathToExe>/home/user/.cargo/bin/rustfmt</pathToExe>        <!-- optional: if rustfmt is not on your path, you must specify its location manually -->
+</rustfmt>
 ```
 
 ## RDF

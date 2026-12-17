@@ -97,6 +97,7 @@ Spotless supports all of Gradle's built-in performance features (incremental bui
   - [JSON](#json) ([simple](#simple), [gson](#gson), [jackson](#jackson), [Biome](#biome), [jsonPatch](#jsonPatch))
   - [YAML](#yaml)
   - [Shell](#shell)
+  - [Rust](#rust) ([rustfmt](#rustfmt))
   - [Gherkin](#gherkin)
   - Multiple languages
     - [Prettier](#prettier) ([plugins](#prettier-plugins), [npm detection](#npm-detection), [`.npmrc` detection](#npmrc-detection), [caching `npm install` results](#caching-results-of-npm-install))
@@ -1481,6 +1482,45 @@ shfmt().pathToExe('/opt/homebrew/bin/shfmt')
 // (whether manually specified or default). If there is a problem, Spotless
 // will suggest commands to help install the correct version.
 //   TODO: handle installation & packaging automatically - https://github.com/diffplug/spotless/issues/674
+```
+
+## Rust
+
+`com.diffplug.gradle.spotless.RustExtension` [javadoc](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/RustExtension.html), [code](https://github.com/diffplug/spotless/blob/main/plugin-gradle/src/main/java/com/diffplug/gradle/spotless/RustExtension.java)
+
+```gradle
+spotless {
+  rust {
+    target 'src/**/*.rs' // you have to set the target manually
+
+    rustfmt()  // has its own section below
+  }
+}
+```
+
+### rustfmt
+
+[homepage](https://github.com/rust-lang/rustfmt). [changelog](https://github.com/rust-lang/rustfmt/blob/main/CHANGELOG.md).
+
+`rustfmt` runs in each file's directory, so it finds `rustfmt.toml` the same way `cargo fmt` does.
+
+- A `rustfmt.toml` found that way is not part of the up-to-date check. Use `configFile` if changes to it must trigger reformatting.
+- With `configFile` set, a `rustfmt.toml` nearer to a file is not used (unlike `cargo fmt`).
+- `rustfmt` assumes edition 2015 unless `rustfmt.toml` sets one, so set `edition` for newer code.
+
+```gradle
+rustfmt('1.11.0') // version is optional, it is the one printed by `rustfmt --version`. Explicitly allow "any found version" with '*'.
+
+rustfmt().edition('2021') // optional: the Rust edition of your code
+
+rustfmt().configFile('rustfmt.toml') // optional: the config file to use
+
+// if rustfmt is not on your path, you must specify its location manually
+rustfmt().pathToExe('/home/user/.cargo/bin/rustfmt')
+
+// Spotless always checks the version of the rustfmt it is using
+// and will fail with an error if it does not match the expected version
+// (whether manually specified or default).
 ```
 
 <a name="applying-freshmark-to-markdown-files"></a>
