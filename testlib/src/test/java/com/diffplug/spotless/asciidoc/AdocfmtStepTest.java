@@ -55,6 +55,17 @@ class AdocfmtStepTest extends ResourceHarness {
 	}
 
 	@Test
+	void multilineTableCellKeepsItsContent() {
+		// https://github.com/diffplug/spotless/issues/3120
+		AdocfmtConfig config = new AdocfmtConfig();
+		config.normalizeListBullets = true;
+
+		FormatterStep step = AdocfmtStep.create(AdocfmtStep.defaultVersion(), TestProvisioner.mavenCentral(), config);
+
+		StepHarness.forStep(step).testResource("asciidoc/adocfmt/dirty_multiline_cell.adoc", "asciidoc/adocfmt/clean_multiline_cell.adoc");
+	}
+
+	@Test
 	void equality() {
 		new SerializableEqualityTester() {
 			// fields drive create(); never mutate a config object after passing it to create()
