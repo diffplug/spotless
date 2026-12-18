@@ -4,7 +4,7 @@ We adhere to the [keepachangelog](https://keepachangelog.com/en/1.0.0/) format (
 
 ## [Unreleased]
 ### Added
-- Add `addTargetExclude(Object...)`, `addTargetExcludeIfContentContains(String)` and `addTargetExcludeIfContentContainsRegex(String)`, which accumulate across calls and are independent of `targetExclude*`, so that plugins can contribute excludes without being overwritten by (or overwriting) the user's own `targetExclude`.
+- Add `addTargetExclude(Object...)`, `addTargetExcludeIfContentContains(String)` and `addTargetExcludeIfContentContainsRegex(String)`, which accumulate across calls and are independent of `targetExclude*`, so that plugins can contribute excludes without being overwritten by (or overwriting) the user's own `targetExclude`. ([#3243](https://github.com/diffplug/spotless/issues/3243))
 - Add `sortMembersByName(boolean)` to `eclipse()` for Java. If `false`, members of the same category (and visibility) keep their original relative order instead of being sorted alphabetically. Can be overridden per file with `// @SortMembers:sortByName=false`. ([#3184](https://github.com/diffplug/spotless/issues/3184))
 ### Fixed
 - Fix npm/node executable discovery treating a directory (e.g. an `npm` folder inside `NODE_PATH`) as an executable. ([#3190](https://github.com/diffplug/spotless/issues/3190))
