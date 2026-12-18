@@ -227,7 +227,7 @@ public class FormatExtension {
 		setEncoding(charset);
 	}
 
-	/** The files to be formatted = (target - targetExclude). */
+	/** The files to be formatted = (target - targetExclude - addTargetExclude). */
 	protected FileCollection target;
 	protected FileCollection targetExclude;
 
@@ -262,7 +262,7 @@ public class FormatExtension {
 
 	/**
 	 * Sets which files should be formatted. Files to be formatted = (target -
-	 * targetExclude).
+	 * targetExclude - addTargetExclude).
 	 * <p>
 	 * When this method is called multiple times, only the last call has any effect.
 	 * <p>
@@ -280,9 +280,10 @@ public class FormatExtension {
 
 	/**
 	 * Sets which files will be excluded from formatting. Files to be formatted =
-	 * (target - targetExclude).
+	 * (target - targetExclude - addTargetExclude).
 	 * <p>
 	 * When this method is called multiple times, only the last call has any effect.
+	 * To add excludes without replacing earlier ones, use {@link #addTargetExclude(Object...)}.
 	 * <p>
 	 * FileCollections pass through raw. Strings are treated as the 'include' arg to
 	 * fileTree, with project.rootDir as the dir. List<String> are treated as the
@@ -342,6 +343,7 @@ public class FormatExtension {
 	 * Excludes all files whose content contains {@code string}.
 	 * <p>
 	 * When this method is called multiple times, only the last call has any effect.
+	 * To add excludes without replacing earlier ones, use {@link #addTargetExcludeIfContentContains(String)}.
 	 */
 	public void targetExcludeIfContentContains(String string) {
 		targetExcludeIfContentContainsRegex(Pattern.quote(string));
@@ -351,6 +353,7 @@ public class FormatExtension {
 	 * Excludes all files whose content contains the given regex.
 	 * <p>
 	 * When this method is called multiple times, only the last call has any effect.
+	 * To add excludes without replacing earlier ones, use {@link #addTargetExcludeIfContentContainsRegex(String)}.
 	 */
 	public void targetExcludeIfContentContainsRegex(String regex) {
 		this.targetExcludeContentPattern = regex;
