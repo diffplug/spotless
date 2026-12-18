@@ -156,10 +156,23 @@ spotless {
 ```
 
 Spotless consists of a list of formats (in the example above, `misc` and `java`), and each format has:
-- a `target` (the files to format), which you set with [`target`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#target-java.lang.Object...-) and [`targetExclude`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#targetExclude-java.lang.Object...-)
+- a `target` (the files to format), which you set with [`target`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#target-java.lang.Object...-), [`targetExclude`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#targetExclude-java.lang.Object...-) and [`addTargetExclude`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#addTargetExclude-java.lang.Object...-), the last of which accumulates across calls while `targetExclude` keeps only the last call
 - a list of `FormatterStep`, which are just `String -> String` functions, such as [`replace`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#replace-java.lang.String-java.lang.CharSequence-java.lang.CharSequence-), [`replaceRegex`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#replaceRegex-java.lang.String-java.lang.String-java.lang.String-), [`trimTrailingWhitespace`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#replace-java.lang.String-java.lang.CharSequence-java.lang.CharSequence-), [`custom`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#custom-java.lang.String-groovy.lang.Closure-), [`prettier`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#prettier--), [`eclipseWtp`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#eclipseWtp-com.diffplug.spotless.extra.wtp.EclipseWtpFormatterStep-), [`licenseHeader`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html#licenseHeader-java.lang.String-java.lang.String-) etc.
 
 All the generic steps live in [`FormatExtension`](https://javadoc.io/doc/com.diffplug.spotless/spotless-plugin-gradle/8.12.0/com/diffplug/gradle/spotless/FormatExtension.html), and there are many language-specific steps which live in its language-specific subclasses, which are described below.
+
+`targetExclude` replaces any earlier `targetExclude` in the same format (only the last call counts). If several places configure the same format - for example a build plugin which excludes its generated sources, and your own build script - use `addTargetExclude`, which accumulates across calls and is independent of `targetExclude`:
+
+```gradle
+spotless {
+  java {
+    targetExclude 'src/legacy/**'          // the project's own excludes
+    addTargetExclude layout.buildDirectory.dir('generated')  // e.g. contributed by a plugin, can't be overwritten by the line above
+  }
+}
+```
+
+`targetExcludeIfContentContains` and `targetExcludeIfContentContainsRegex` likewise have the additive counterparts `addTargetExcludeIfContentContains` and `addTargetExcludeIfContentContainsRegex`.
 
 ### Requirements
 
@@ -2167,7 +2180,7 @@ When a misformatted file throws an exception, it will be for one of two reasons:
 1) Spotless calculated the properly formatted version, and it is different than the current contents.
 2) One of the formatters threw an exception while attempting to calculate the properly formatted version.
 
-You can fix (1) by excluding the file from formatting using the `targetExclude` method, see the [quickstart](#quickstart) section for details.  You can fix (2) and turn these exceptions into warnings like this:
+You can fix (1) by excluding the file from formatting using the `targetExclude` method (or `addTargetExclude`, which adds to existing excludes instead of replacing them), see the [quickstart](#quickstart) section for details.  You can fix (2) and turn these exceptions into warnings like this:
 
 ```gradle
 spotless {

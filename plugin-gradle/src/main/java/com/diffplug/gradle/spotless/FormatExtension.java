@@ -40,6 +40,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
 import javax.inject.Inject;
@@ -226,7 +227,7 @@ public class FormatExtension {
 		setEncoding(charset);
 	}
 
-	/** The files to be formatted = (target - targetExclude). */
+	/** The files to be formatted = (target - targetExclude - addTargetExclude). */
 	protected FileCollection target;
 	protected FileCollection targetExclude;
 
@@ -249,6 +250,11 @@ public class FormatExtension {
 	/** The value from which files will be excluded if their content contain it. */
 	@Nullable protected String targetExcludeContentPattern;
 
+	/** Excludes accumulated by {@link #addTargetExclude}, which are independent of {@link #targetExclude}. */
+	private final List<FileCollection> additionalTargetExcludes = new ArrayList<>();
+	/** Regexes accumulated by {@link #addTargetExcludeIfContentContainsRegex}. */
+	private final List<String> additionalTargetExcludeContentPatterns = new ArrayList<>();
+
 	protected boolean isLicenseHeaderStep(FormatterStep formatterStep) {
 		String formatterStepName = formatterStep.getName();
 		return formatterStepName.startsWith(LicenseHeaderStep.class.getName());
@@ -256,7 +262,7 @@ public class FormatExtension {
 
 	/**
 	 * Sets which files should be formatted. Files to be formatted = (target -
-	 * targetExclude).
+	 * targetExclude - addTargetExclude).
 	 * <p>
 	 * When this method is called multiple times, only the last call has any effect.
 	 * <p>
@@ -274,9 +280,10 @@ public class FormatExtension {
 
 	/**
 	 * Sets which files will be excluded from formatting. Files to be formatted =
-	 * (target - targetExclude).
+	 * (target - targetExclude - addTargetExclude).
 	 * <p>
 	 * When this method is called multiple times, only the last call has any effect.
+	 * To add excludes without replacing earlier ones, use {@link #addTargetExclude(Object...)}.
 	 * <p>
 	 * FileCollections pass through raw. Strings are treated as the 'include' arg to
 	 * fileTree, with project.rootDir as the dir. List<String> are treated as the
@@ -295,6 +302,21 @@ public class FormatExtension {
 		this.targetExcludeSplitFrom = targetExclude;
 		this.targetExcludePrunable = prunable;
 		this.targetExcludeRest = rest.isEmpty() ? null : parseTargetsIsExclude(rest.toArray(), true);
+	}
+
+	/**
+	 * Adds to the files which will be excluded from formatting. Files to be formatted =
+	 * (target - targetExclude - every addTargetExclude).
+	 * <p>
+	 * Unlike {@link #targetExclude(Object...)}, every call has an effect, and calls
+	 * never replace or are replaced by {@code targetExclude}, regardless of the order
+	 * they are made in. This makes it safe for plugins to contribute excludes
+	 * (e.g. generated sources) without clobbering the user's own configuration.
+	 * <p>
+	 * Arguments are interpreted the same way as for {@link #targetExclude(Object...)}.
+	 */
+	public void addTargetExclude(Object... targets) {
+		additionalTargetExcludes.add(parseTargetsIsExclude(targets, true));
 	}
 
 	private static void splitExcludes(Collection<?> targets, List<String> prunable, List<Object> rest) {
@@ -321,6 +343,7 @@ public class FormatExtension {
 	 * Excludes all files whose content contains {@code string}.
 	 * <p>
 	 * When this method is called multiple times, only the last call has any effect.
+	 * To add excludes without replacing earlier ones, use {@link #addTargetExcludeIfContentContains(String)}.
 	 */
 	public void targetExcludeIfContentContains(String string) {
 		targetExcludeIfContentContainsRegex(Pattern.quote(string));
@@ -330,9 +353,30 @@ public class FormatExtension {
 	 * Excludes all files whose content contains the given regex.
 	 * <p>
 	 * When this method is called multiple times, only the last call has any effect.
+	 * To add excludes without replacing earlier ones, use {@link #addTargetExcludeIfContentContainsRegex(String)}.
 	 */
 	public void targetExcludeIfContentContainsRegex(String regex) {
 		this.targetExcludeContentPattern = regex;
+	}
+
+	/**
+	 * Additionally excludes all files whose content contains {@code string}.
+	 * <p>
+	 * Unlike {@link #targetExcludeIfContentContains(String)}, every call has an effect, and
+	 * calls are independent of it: a file is excluded if it matches any of them.
+	 */
+	public void addTargetExcludeIfContentContains(String string) {
+		addTargetExcludeIfContentContainsRegex(Pattern.quote(string));
+	}
+
+	/**
+	 * Additionally excludes all files whose content contains the given regex.
+	 * <p>
+	 * Unlike {@link #targetExcludeIfContentContainsRegex(String)}, every call has an effect, and
+	 * calls are independent of it: a file is excluded if it matches any of them.
+	 */
+	public void addTargetExcludeIfContentContainsRegex(String regex) {
+		additionalTargetExcludeContentPatterns.add(regex);
 	}
 
 	private FileCollection parseTargetsIsExclude(Object[] targets, boolean isExclude) {
@@ -1162,7 +1206,11 @@ public class FormatExtension {
 	protected void setupTask(SpotlessTask task) {
 		task.setEncoding(getEncoding().name());
 		task.setLintSuppressions(lintSuppressions);
-		FileCollection totalTarget = targetExclude == null ? target : excludeFrom(target);
+		FileCollection excludedTarget = targetExclude == null ? target : excludeFrom(target);
+		for (FileCollection additional : additionalTargetExcludes) {
+			excludedTarget = excludedTarget.minus(additional);
+		}
+		FileCollection totalTarget = excludedTarget;
 		task.setTarget(totalTarget);
 		List<FormatterStep> steps;
 		if (toggleFence != null) {
@@ -1172,9 +1220,10 @@ public class FormatExtension {
 		} else {
 			steps = this.steps;
 		}
-		if (targetExcludeContentPattern != null) {
+		String contentPattern = combinedContentExcludePattern();
+		if (contentPattern != null) {
 			steps.replaceAll(
-					formatterStep -> formatterStep.filterByContent(OnMatch.EXCLUDE, targetExcludeContentPattern));
+					formatterStep -> formatterStep.filterByContent(OnMatch.EXCLUDE, contentPattern));
 		}
 		task.setSteps(steps);
 		Directory projectDir = getProject().getLayout().getProjectDirectory();
@@ -1183,6 +1232,21 @@ public class FormatExtension {
 				getProject().provider(() -> lineEndings.createPolicy(projectDir.getAsFile(), () -> totalTarget)));
 		spotless.getSpotlessTaskService().get().hookSubprojectTask(getProject(), task);
 		task.setupRatchet(getRatchetFrom() != null ? getRatchetFrom() : "");
+	}
+
+	/** Combines {@link #targetExcludeContentPattern} and the additional patterns into one regex, or null if none. */
+	@Nullable private String combinedContentExcludePattern() {
+		List<String> all = new ArrayList<>();
+		if (targetExcludeContentPattern != null) {
+			all.add(targetExcludeContentPattern);
+		}
+		all.addAll(additionalTargetExcludeContentPatterns);
+		if (all.isEmpty()) {
+			return null;
+		} else if (all.size() == 1) {
+			return all.get(0);
+		}
+		return all.stream().map(regex -> "(?:" + regex + ")").collect(Collectors.joining("|"));
 	}
 
 	/** Returns {@code fromTarget - targetExclude}, applying prunable String excludes as tree excludes where possible. */
