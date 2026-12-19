@@ -231,6 +231,32 @@ class KotlinExtensionTest extends GradleIntegrationHarness {
 		assertFile("src/main/kotlin/max-width.kt").sameAsResource("kotlin/ktfmt/max-width.clean");
 	}
 
+	@Test
+	void testEditorConfigKtfmt() throws IOException {
+		setFile(".editorconfig").toLines(
+				"root = true",
+				"",
+				"[*.kt]",
+				"max_line_length = 40",
+				"indent_size = 4",
+				"ij_continuation_indent_size = 8");
+		setFile("build.gradle").toLines(
+				"plugins {",
+				"    id 'org.jetbrains.kotlin.jvm' version '1.6.21'",
+				"    id 'com.diffplug.spotless'",
+				"}",
+				"repositories { mavenCentral() }",
+				"spotless {",
+				"    kotlin {",
+				"        ktfmt().editorConfig()",
+				"    }",
+				"}");
+
+		setFile("src/main/kotlin/basic.kt").toResource("kotlin/ktfmt/basic.dirty");
+		gradleRunner().withArguments("spotlessApply").build();
+		assertFile("src/main/kotlin/basic.kt").sameAsResource("kotlin/ktfmt/basic-editorconfig.clean");
+	}
+
 	private void checkKtlintOfficialStyle() throws IOException {
 		String path = "src/main/kotlin/Main.kt";
 		setFile(path).toResource("kotlin/ktlint/experimentalEditorConfigOverride.dirty");

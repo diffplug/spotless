@@ -127,11 +127,29 @@ public abstract class BaseKotlinExtension extends FormatExtension {
 		private final ConfigurableStyle configurableStyle = new ConfigurableStyle();
 		private KtfmtStep.Style style;
 		private KtfmtStep.KtfmtFormattingOptions options;
+		private FileSignature editorConfig;
 
 		private KtfmtConfig(String version) {
 			Objects.requireNonNull(version);
 			this.version = Objects.requireNonNull(version);
 			addStep(createStep());
+		}
+
+		public KtfmtConfig editorConfig() throws IOException {
+			return editorConfig(true);
+		}
+
+		public KtfmtConfig editorConfig(boolean enabled) throws IOException {
+			if (!enabled) {
+				this.editorConfig = null;
+			} else {
+				File rootEditorConfig = new File(getProject().getRootProject().getProjectDir(), ".editorconfig");
+				this.editorConfig = rootEditorConfig.exists()
+						? FileSignature.signAsList(rootEditorConfig)
+						: FileSignature.signAsList();
+			}
+			replaceStep(createStep());
+			return this;
 		}
 
 		public ConfigurableStyle metaStyle() {
@@ -161,10 +179,14 @@ public abstract class BaseKotlinExtension extends FormatExtension {
 		}
 
 		private FormatterStep createStep() {
-			return KtfmtStep.create(version, provisioner(), style, options);
+			return KtfmtStep.create(version, provisioner(), style, options, editorConfig);
 		}
 
 		public class ConfigurableStyle {
+			public KtfmtConfig editorConfig() throws IOException {
+				return KtfmtConfig.this.editorConfig();
+			}
+
 			public void configure(Consumer<KtfmtStep.KtfmtFormattingOptions> optionsConfiguration) {
 				KtfmtStep.KtfmtFormattingOptions ktfmtFormattingOptions = new KtfmtStep.KtfmtFormattingOptions();
 				optionsConfiguration.accept(ktfmtFormattingOptions);

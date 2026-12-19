@@ -29,6 +29,7 @@ import java.util.Objects;
 
 import javax.annotation.Nullable;
 
+import com.diffplug.spotless.FileSignature;
 import com.diffplug.spotless.FormatterFunc;
 import com.diffplug.spotless.FormatterStep;
 import com.diffplug.spotless.JarState;
@@ -50,11 +51,17 @@ public final class KtfmtStep implements Serializable {
 	private static final String MAVEN_COORDINATE_LEGACY = "com.facebook:ktfmt:";
 
 	private final String version;
+
 	/**
 	 * Option that allows to apply formatting options to perform a 4-space block and continuation indent.
 	 */
 	@Nullable private final Style style;
+
 	@Nullable private final KtfmtFormattingOptions options;
+
+	/** Option that allows to apply editorconfig. */
+	@Nullable private final FileSignature.Promised editorConfig;
+
 	/**
 	 * The jar that contains the formatter.
 	 */
@@ -63,10 +70,12 @@ public final class KtfmtStep implements Serializable {
 	private KtfmtStep(String version,
 			JarState.Promised jarState,
 			@Nullable Style style,
-			@Nullable KtfmtFormattingOptions options) {
+			@Nullable KtfmtFormattingOptions options,
+			@Nullable FileSignature editorConfig) {
 		this.version = Objects.requireNonNull(version, "version");
 		this.style = style;
 		this.options = options;
+		this.editorConfig = editorConfig != null ? editorConfig.asPromise() : null;
 		this.jarState = Objects.requireNonNull(jarState, "jarState");
 	}
 
@@ -214,10 +223,17 @@ public final class KtfmtStep implements Serializable {
 	 * Creates a step which formats everything - code, import order, and unused imports.
 	 */
 	public static FormatterStep create(String version, Provisioner provisioner, @Nullable Style style, @Nullable KtfmtFormattingOptions options) {
+		return create(version, provisioner, style, options, null);
+	}
+
+	/**
+	 * Creates a step which formats everything - code, import order, and unused imports.
+	 */
+	public static FormatterStep create(String version, Provisioner provisioner, @Nullable Style style, @Nullable KtfmtFormattingOptions options, @Nullable FileSignature editorConfig) {
 		Objects.requireNonNull(version, "version");
 		Objects.requireNonNull(provisioner, "provisioner");
 		return FormatterStep.create(NAME,
-				new KtfmtStep(version, JarState.promise(() -> JarState.from(mavenCoordinate(version) + version, provisioner)), style, options),
+				new KtfmtStep(version, JarState.promise(() -> JarState.from(mavenCoordinate(version) + version, provisioner)), style, options, editorConfig),
 				KtfmtStep::equalityState,
 				State::createFormat);
 	}
@@ -238,7 +254,7 @@ public final class KtfmtStep implements Serializable {
 	}
 
 	private State equalityState() {
-		return new State(version, jarState.get(), style, options);
+		return new State(version, jarState.get(), style, options, editorConfig != null ? editorConfig.get() : null);
 	}
 
 	private static final class State implements Serializable {
@@ -247,18 +263,22 @@ public final class KtfmtStep implements Serializable {
 		private final String version;
 		@Nullable private final Style style;
 		@Nullable private final KtfmtFormattingOptions options;
+		@Nullable private final FileSignature editorConfig;
 		private final JarState jarState;
 
 		State(String version,
 				JarState jarState,
 				@Nullable Style style,
-				@Nullable KtfmtFormattingOptions options) {
+				@Nullable KtfmtFormattingOptions options,
+				@Nullable FileSignature editorConfig) {
 			this.version = version;
 			this.options = options;
 			this.style = style;
+			this.editorConfig = editorConfig;
 			this.jarState = jarState;
 			validateStyle();
 			validateOptions();
+			validateEditorConfig();
 		}
 
 		FormatterFunc createFormat() throws Exception {
@@ -268,30 +288,35 @@ public final class KtfmtStep implements Serializable {
 				return new KtfmtFormatterFuncCompat(version, style, options, classLoader).getFormatterFunc();
 			}
 
-			final Class<?> formatterFuncClass = classLoader.loadClass("com.diffplug.spotless.glue.ktfmt.KtfmtFormatterFunc");
+			final Class<?> formatterFuncClass = classLoader.loadClass(
+					editorConfig == null
+							? "com.diffplug.spotless.glue.ktfmt.KtfmtFormatterFunc"
+							: "com.diffplug.spotless.glue.ktfmt.KtfmtEditorConfigFormatterFunc");
 			final Class<?> ktfmtStyleClass = classLoader.loadClass("com.diffplug.spotless.glue.ktfmt.KtfmtStyle");
 			final Class<?> ktfmtFormattingOptionsClass = classLoader.loadClass("com.diffplug.spotless.glue.ktfmt.KtfmtFormattingOptions");
 			final Class<?> ktfmtTrailingCommaManagmentStrategyClass = classLoader.loadClass("com.diffplug.spotless.glue.ktfmt.KtfmtTrailingCommaManagementStrategy");
+
+			if (editorConfig != null) {
+				final Constructor<?> constructor = formatterFuncClass.getConstructor(ktfmtStyleClass, ktfmtFormattingOptionsClass);
+				return (FormatterFunc.NeedsFile) constructor.newInstance(
+						toKtfmtStyle(ktfmtStyleClass),
+						options == null
+								? null
+								: toKtfmtFormattingOptions(ktfmtFormattingOptionsClass, ktfmtTrailingCommaManagmentStrategyClass));
+			}
 
 			if (style == null && options == null) {
 				final Constructor<?> constructor = formatterFuncClass.getConstructor();
 				return (FormatterFunc) constructor.newInstance();
 			}
 
-			final Object ktfmtStyle = style == null ? null : Enum.valueOf((Class<? extends Enum>) ktfmtStyleClass, getKtfmtStyleOption(style));
+			final Object ktfmtStyle = toKtfmtStyle(ktfmtStyleClass);
 			if (options == null) {
 				final Constructor<?> constructor = formatterFuncClass.getConstructor(ktfmtStyleClass);
 				return (FormatterFunc) constructor.newInstance(ktfmtStyle);
 			}
 
-			final Constructor<?> optionsConstructor = ktfmtFormattingOptionsClass.getConstructor(
-					Integer.class, Integer.class, Integer.class, Boolean.class, ktfmtTrailingCommaManagmentStrategyClass);
-
-			final Object ktfmtTrailingCommaManagementStrategy = options.trailingCommaManagementStrategy == null
-					? null
-					: Enum.valueOf((Class<? extends Enum>) ktfmtTrailingCommaManagmentStrategyClass, options.trailingCommaManagementStrategy.name());
-			final Object ktfmtFormattingOptions = optionsConstructor.newInstance(
-					options.maxWidth, options.blockIndent, options.continuationIndent, options.removeUnusedImports, ktfmtTrailingCommaManagementStrategy);
+			final Object ktfmtFormattingOptions = toKtfmtFormattingOptions(ktfmtFormattingOptionsClass, ktfmtTrailingCommaManagmentStrategyClass);
 			if (style == null) {
 				final Constructor<?> constructor = formatterFuncClass.getConstructor(ktfmtFormattingOptionsClass);
 				return (FormatterFunc) constructor.newInstance(ktfmtFormattingOptions);
@@ -299,6 +324,25 @@ public final class KtfmtStep implements Serializable {
 
 			final Constructor<?> constructor = formatterFuncClass.getConstructor(ktfmtStyleClass, ktfmtFormattingOptionsClass);
 			return (FormatterFunc) constructor.newInstance(ktfmtStyle, ktfmtFormattingOptions);
+		}
+
+		@Nullable private Object toKtfmtStyle(Class<?> ktfmtStyleClass) {
+			return style == null
+					? null
+					: Enum.valueOf((Class<? extends Enum>) ktfmtStyleClass, getKtfmtStyleOption(style));
+		}
+
+		@Nullable private Object toKtfmtFormattingOptions(
+				Class<?> ktfmtFormattingOptionsClass, Class<?> ktfmtTrailingCommaManagmentStrategyClass)
+				throws Exception {
+			final Constructor<?> optionsConstructor = ktfmtFormattingOptionsClass.getConstructor(
+					Integer.class, Integer.class, Integer.class, Boolean.class, ktfmtTrailingCommaManagmentStrategyClass);
+
+			final Object ktfmtTrailingCommaManagementStrategy = options.trailingCommaManagementStrategy == null
+					? null
+					: Enum.valueOf((Class<? extends Enum>) ktfmtTrailingCommaManagmentStrategyClass, options.trailingCommaManagementStrategy.name());
+			return optionsConstructor.newInstance(
+					options.maxWidth, options.blockIndent, options.continuationIndent, options.removeUnusedImports, ktfmtTrailingCommaManagementStrategy);
 		}
 
 		private void validateOptions() {
@@ -319,6 +363,15 @@ public final class KtfmtStep implements Serializable {
 				if (options != null && options.trailingCommaManagementStrategy == ONLY_ADD) {
 					throw new IllegalStateException("Value ONLY_ADD for Ktfmt formatting option `trailingCommaManagementStrategy` supported for version 0.57 and later");
 				}
+			}
+		}
+
+		private void validateEditorConfig() {
+			if (editorConfig == null) {
+				return;
+			}
+			if (BadSemver.version(version) < BadSemver.version(0, 65)) {
+				throw new IllegalStateException("Ktfmt `.editorconfig` support requires version 0.65 and later");
 			}
 		}
 

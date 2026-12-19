@@ -17,17 +17,30 @@ package com.diffplug.spotless.kotlin;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.JRE;
 
+import com.diffplug.spotless.FileSignature;
 import com.diffplug.spotless.FormatterStep;
 import com.diffplug.spotless.ResourceHarness;
 import com.diffplug.spotless.SerializableEqualityTester;
 import com.diffplug.spotless.StepHarness;
+import com.diffplug.spotless.StepHarnessWithFile;
 import com.diffplug.spotless.TestProvisioner;
 
 class KtfmtStepTest extends ResourceHarness {
+	private static final String EDITOR_CONFIG = """
+			root = true
+
+			[*.kt]
+			max_line_length = 40
+			indent_size = 4
+			ij_continuation_indent_size = 8
+			""";
+
 	@Test
 	void behavior() throws Exception {
 		FormatterStep step = KtfmtStep.create(TestProvisioner.mavenCentral());
@@ -152,6 +165,46 @@ class KtfmtStepTest extends ResourceHarness {
 		assertThatThrownBy(() -> StepHarness.forStep(step))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("ONLY_ADD");
+	}
+
+	@Test
+	void behaviorWithEditorConfig() throws Exception {
+		setFile(".editorconfig").toContent(EDITOR_CONFIG);
+		FormatterStep step = KtfmtStep.create(KtfmtStep.defaultVersion(), TestProvisioner.mavenCentral(), null, null, editorConfigSignature());
+		StepHarnessWithFile.forStep(this, step).testResource("Basic.kt", "kotlin/ktfmt/basic.dirty", "kotlin/ktfmt/basic-editorconfig.clean");
+	}
+
+	/** The `.editorconfig` wins over the style, but the style still supplies whatever `.editorconfig` doesn't set. */
+	@Test
+	void behaviorWithEditorConfigAndStyle() throws Exception {
+		setFile(".editorconfig").toContent(EDITOR_CONFIG);
+		FormatterStep step = KtfmtStep.create(KtfmtStep.defaultVersion(), TestProvisioner.mavenCentral(), KtfmtStep.Style.KOTLINLANG, null, editorConfigSignature());
+		StepHarnessWithFile.forStep(this, step).testResource("Basic.kt", "kotlin/ktfmt/basic.dirty", "kotlin/ktfmt/basic-editorconfig.clean");
+	}
+
+	/** Options set explicitly in the build file are the baseline, `.editorconfig` overrides them. */
+	@Test
+	void behaviorWithEditorConfigAndOptions() throws Exception {
+		setFile(".editorconfig").toContent(EDITOR_CONFIG);
+		KtfmtStep.KtfmtFormattingOptions options = new KtfmtStep.KtfmtFormattingOptions();
+		options.setMaxWidth(120);
+		options.setBlockIndent(2);
+		FormatterStep step = KtfmtStep.create(KtfmtStep.defaultVersion(), TestProvisioner.mavenCentral(), null, options, editorConfigSignature());
+		StepHarnessWithFile.forStep(this, step).testResource("Basic.kt", "kotlin/ktfmt/basic.dirty", "kotlin/ktfmt/basic-editorconfig.clean");
+	}
+
+	@Test
+	void editorConfigUnsupportedBefore_0_65() throws Exception {
+		setFile(".editorconfig").toContent(EDITOR_CONFIG);
+		FormatterStep step = KtfmtStep.create("0.64", TestProvisioner.mavenCentral(), null, null, editorConfigSignature());
+
+		assertThatThrownBy(() -> StepHarnessWithFile.forStep(this, step))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("0.65");
+	}
+
+	private FileSignature editorConfigSignature() throws IOException {
+		return FileSignature.signAsList(newFile(".editorconfig"));
 	}
 
 	@Test

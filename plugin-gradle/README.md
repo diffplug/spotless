@@ -739,6 +739,17 @@ spotless {
 }
 ```
 
+Ktfmt `0.65` and later can read `.editorconfig`, equivalent to its `--enable-editorconfig` flag
+([ktfmt docs](https://github.com/facebook/ktfmt#editorconfig)). It is off by default; enable it with `editorConfig()`:
+
+```kotlin
+spotless {
+  kotlin {
+    ktfmt().editorConfig()
+  }
+}
+```
+
 <a name="applying-ktlint-to-kotlin-files"></a>
 
 ### ktlint

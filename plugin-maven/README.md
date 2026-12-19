@@ -665,6 +665,7 @@ Groovy-Eclipse formatting errors/warnings lead per default to a build failure. T
   <continuationIndent>8</continuationIndent> <!-- optional -->
   <removeUnusedImports>false</removeUnusedImports> <!-- optional -->
   <trailingCommaManagementStrategy>COMPLETE</trailingCommaManagementStrategy> <!-- optional -->
+  <editorConfig>true</editorConfig> <!-- optional, requires ktfmt 0.65+, default false -->
 </ktfmt>
 ```
 

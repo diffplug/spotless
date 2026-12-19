@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2025 DiffPlug
+ * Copyright 2016-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,6 +52,22 @@ class KtfmtTest extends MavenIntegrationHarness {
 		setFile("src/main/kotlin/main.kt").toResource("kotlin/ktfmt/basic.dirty");
 		mavenRunner().withArguments("spotless:apply").runNoError();
 		assertFile("src/main/kotlin/main.kt").sameAsResource("kotlin/ktfmt/basic-dropboxstyle.clean");
+	}
+
+	@Test
+	void testKtfmtWithEditorConfig() throws Exception {
+		writePomWithKotlinSteps("<ktfmt><editorConfig>true</editorConfig></ktfmt>");
+		setFile(".editorconfig").toLines(
+				"root = true",
+				"",
+				"[*.kt]",
+				"max_line_length = 40",
+				"indent_size = 4",
+				"ij_continuation_indent_size = 8");
+
+		setFile("src/main/kotlin/main.kt").toResource("kotlin/ktfmt/basic.dirty");
+		mavenRunner().withArguments("spotless:apply").runNoError();
+		assertFile("src/main/kotlin/main.kt").sameAsResource("kotlin/ktfmt/basic-editorconfig.clean");
 	}
 
 	@Test
