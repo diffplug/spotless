@@ -1,5 +1,5 @@
 /*
- * Copyright 2023-2025 DiffPlug
+ * Copyright 2023-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@ package com.diffplug.spotless;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.stream.Stream;
 
 import org.assertj.core.api.Assertions;
@@ -44,6 +45,33 @@ class RingBufferByteArrayOutputStreamTest {
 		writeStrategy.write(stream, bytes);
 		Assertions.assertThat(stream.toString()).hasSize(4);
 		Assertions.assertThat(stream.toString()).isEqualTo("6789");
+	}
+
+	@Test
+	void toStringDecodesMultibyteCharacterAcrossWrap() throws IOException {
+		RingBufferByteArrayOutputStream stream = new RingBufferByteArrayOutputStream(2, 1);
+		stream.writeBytes("x\u00e9".getBytes(StandardCharsets.UTF_8));
+		Assertions.assertThat(stream.toString("UTF-8")).isEqualTo("\u00e9");
+		Assertions.assertThat(stream.toString(StandardCharsets.UTF_8)).isEqualTo("\u00e9");
+		Assertions.assertThat(stream.toString()).isEqualTo(new String(stream.toByteArray()));
+	}
+
+	@Test
+	void toStringPreservesByteOrderAfterWrap() {
+		RingBufferByteArrayOutputStream stream = new RingBufferByteArrayOutputStream(2, 1);
+		stream.writeBytes("abc".getBytes(StandardCharsets.UTF_8));
+		Assertions.assertThat(stream.toString(StandardCharsets.UTF_8)).isEqualTo("bc");
+		Assertions.assertThat(stream.toString()).isEqualTo(new String(stream.toByteArray()));
+	}
+
+	@Test
+	void toStringDecodesMultibyteCharacterWrittenByteByByte() {
+		RingBufferByteArrayOutputStream stream = new RingBufferByteArrayOutputStream(2, 1);
+		for (byte b : "x\u00e9".getBytes(StandardCharsets.UTF_8)) {
+			stream.write(b);
+		}
+		Assertions.assertThat(stream.toString()).isEqualTo(new String(stream.toByteArray()));
+		Assertions.assertThat(stream.toString(StandardCharsets.UTF_8)).isEqualTo("\u00e9");
 	}
 
 	@ParameterizedTest(name = "{index} writeStrategy: {0}")
