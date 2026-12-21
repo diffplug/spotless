@@ -1,5 +1,5 @@
 /*
- * Copyright 2023-2025 DiffPlug
+ * Copyright 2023-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
@@ -121,7 +122,7 @@ class RingBufferByteArrayOutputStream extends ByteArrayOutputStream {
 		if (!isOverLimit) {
 			return super.toString();
 		}
-		return new String(buf, zeroIndexPointer, limit - zeroIndexPointer) + new String(buf, 0, zeroIndexPointer);
+		return new String(toByteArray());
 	}
 
 	@Override
@@ -129,7 +130,15 @@ class RingBufferByteArrayOutputStream extends ByteArrayOutputStream {
 		if (!isOverLimit) {
 			return super.toString(charsetName);
 		}
-		return new String(buf, zeroIndexPointer, limit - zeroIndexPointer, charsetName) + new String(buf, 0, zeroIndexPointer, charsetName);
+		return new String(toByteArray(), charsetName);
+	}
+
+	@Override
+	public synchronized String toString(Charset charset) {
+		if (!isOverLimit) {
+			return super.toString(charset);
+		}
+		return new String(toByteArray(), charset);
 	}
 
 }
