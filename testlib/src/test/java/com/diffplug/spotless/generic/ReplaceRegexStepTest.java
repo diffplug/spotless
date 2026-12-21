@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 DiffPlug
+ * Copyright 2025-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,5 +40,22 @@ class ReplaceRegexStepTest {
 						"yippeee"))
 				.toBe("L1 stayPositive(bad) no negative words",
 						"L3 stayPositive(awful) no negative words");
+	}
+
+	@Test
+	void lintLineNumbersWithSupplementaryCharacters() throws Exception {
+		// each emoji is a surrogate pair (two chars), which must not shift the reported line
+		FormatterStep step = ReplaceRegexStep.lint("stayPositive", "(bad|awful)", "no negative words");
+		StepHarness.forStep(step)
+				.expectLintsOf(StringPrinter.buildStringFromLines(
+						"// \uD83C\uDF89\uD83C\uDF89\uD83C\uDF89\uD83C\uDF89\uD83C\uDF89\uD83C\uDF89 bad",
+						"",
+						"",
+						"x awful",
+						"",
+						"",
+						"yippeee"))
+				.toBe("L1 stayPositive(bad) no negative words",
+						"L4 stayPositive(awful) no negative words");
 	}
 }

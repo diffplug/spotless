@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2025 DiffPlug
+ * Copyright 2016-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -89,7 +89,7 @@ public final class ReplaceRegexStep {
 					List<Lint> lints = new ArrayList<>();
 					var matcher = regex.matcher(raw);
 					while (matcher.find()) {
-						int line = 1 + (int) raw.codePoints().limit(matcher.start()).filter(c -> c == '\n').count();
+						int line = 1 + (int) raw.chars().limit(matcher.start()).filter(c -> c == '\n').count();
 						String errorCode = matcher.group(0).trim();
 						int firstNewline = errorCode.indexOf("\n");
 						if (firstNewline != -1) {
