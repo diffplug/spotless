@@ -285,6 +285,14 @@ class LicenseHeaderStepTest extends ResourceHarness {
 	}
 
 	@Test
+	void should_apply_license_containing_filename_token_when_filename_has_dollar_sign() throws Exception {
+		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(HEADER_WITH_$FILE), PACKAGE_).build();
+		StepHarnessWithFile.forStep(this, step)
+				.test("Outer$Inner.java", getTestResource(FILE_NO_LICENSE), hasHeaderFileName(HEADER_WITH_$FILE, "Outer$Inner.java"))
+				.test("Test$0.java", getTestResource(FILE_NO_LICENSE), hasHeaderFileName(HEADER_WITH_$FILE, "Test$0.java"));
+	}
+
+	@Test
 	void should_apply_license_containing_YEAR_filename_token() throws Exception {
 		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(HEADER_WITH_$YEAR_$FILE), PACKAGE_).build();
 		StepHarnessWithFile.forStep(this, step)
