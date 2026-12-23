@@ -478,7 +478,7 @@ public final class LicenseHeaderStep {
 			}
 			String header = raw.substring(0, contentMatcher.start());
 			String content = raw.substring(contentMatcher.start());
-			return FILENAME_PATTERN.matcher(header).replaceAll(file.getName()) + content;
+			return FILENAME_PATTERN.matcher(header).replaceAll(Matcher.quoteReplacement(file.getName())) + content;
 		}
 
 		private static String parseYear(List<String> cmd, File file) throws IOException {
