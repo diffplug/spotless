@@ -16,16 +16,22 @@
 package com.diffplug.spotless.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.diffplug.spotless.Formatter;
 import com.diffplug.spotless.FormatterStep;
 import com.diffplug.spotless.LineEnding;
+import com.diffplug.spotless.Provisioner;
 import com.diffplug.spotless.ResourceHarness;
 import com.diffplug.spotless.SerializableEqualityTester;
 import com.diffplug.spotless.TestProvisioner;
@@ -49,6 +55,37 @@ class PrinceOfSpaceStepTest extends ResourceHarness {
 		String formatted = format(step, input);
 		assertThat(formatted).contains("int x = 1;");
 		assertThat(format(step, formatted)).isEqualTo(formatted);
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"2.3.1, io.github.agustafson.princeofspace:prince-of-space-core:2.3.1",
+			"2.4.1, io.github.agustafson.princeofspace:prince-of-space-core:2.4.1",
+			"2.4.2, io.github.space-format.prince-of-space:prince-of-space-core:2.4.2"})
+	void resolvesFromTheGroupThatPublishedTheVersion(String version, String expectedCoordinate) throws Exception {
+		List<String> requested = new ArrayList<>();
+		Provisioner recording = (withTransitives, coordinates) -> {
+			requested.addAll(coordinates);
+			return TestProvisioner.mavenCentral().provisionWithTransitives(withTransitives, coordinates);
+		};
+		FormatterStep step = PrinceOfSpaceStep.create(version, recording);
+		String input = "class T { void m() { int x=1;} }";
+		String formatted = format(step, input);
+		assertThat(requested).containsOnly(expectedCoordinate);
+		assertThat(formatted).contains("int x = 1;");
+		assertThat(format(step, formatted)).isEqualTo(formatted);
+	}
+
+	@Test
+	void dynamicVersionResolvesFromTheCurrentGroup() {
+		List<String> requested = new ArrayList<>();
+		Provisioner recording = (withTransitives, coordinates) -> {
+			requested.addAll(coordinates);
+			throw new IllegalStateException("stop before resolving");
+		};
+		FormatterStep step = PrinceOfSpaceStep.create("2.+", recording);
+		assertThatThrownBy(() -> format(step, "class T {}")).hasMessage("stop before resolving");
+		assertThat(requested).containsOnly("io.github.space-format.prince-of-space:prince-of-space-core:2.+");
 	}
 
 	@Test

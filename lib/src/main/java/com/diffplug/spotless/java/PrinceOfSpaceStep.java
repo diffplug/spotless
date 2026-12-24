@@ -18,7 +18,10 @@ package com.diffplug.spotless.java;
 import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Constructor;
+import java.util.Arrays;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
@@ -33,7 +36,12 @@ public final class PrinceOfSpaceStep implements Serializable {
 	@Serial
 	private static final long serialVersionUID = 1L;
 	private static final String NAME = "prince-of-space";
-	public static final String MAVEN_COORDINATE = "io.github.agustafson.princeofspace:prince-of-space-core:";
+	/** Since 2.4.2, prince-of-space is published under the {@code io.github.space-format.prince-of-space} group, with unchanged packages. */
+	public static final String MAVEN_COORDINATE = "io.github.space-format.prince-of-space:prince-of-space-core:";
+	/** Versions before 2.4.2 are published only under this group. */
+	private static final String MAVEN_COORDINATE_LEGACY = "io.github.agustafson.princeofspace:prince-of-space-core:";
+	private static final int[] FIRST_VERSION_IN_CURRENT_GROUP = {2, 4, 2};
+	private static final Pattern LEADING_VERSION = Pattern.compile("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
 	public static final String DEFAULT_VERSION = BuildConfig.VERSION_PRINCE_OF_SPACE;
 
 	/** The jar that contains the formatter. */
@@ -63,7 +71,7 @@ public final class PrinceOfSpaceStep implements Serializable {
 		Objects.requireNonNull(version, "version");
 		Objects.requireNonNull(provisioner, "provisioner");
 		return FormatterStep.create(NAME,
-				new PrinceOfSpaceStep(JarState.promise(() -> JarState.from(MAVEN_COORDINATE + version, provisioner)), version, options),
+				new PrinceOfSpaceStep(JarState.promise(() -> JarState.from(mavenCoordinate(version) + version, provisioner)), version, options),
 				PrinceOfSpaceStep::equalityState,
 				State::createFormat);
 	}
@@ -71,6 +79,19 @@ public final class PrinceOfSpaceStep implements Serializable {
 	/** Get default formatter version */
 	public static String defaultVersion() {
 		return DEFAULT_VERSION;
+	}
+
+	/** A version without a leading {@code major.minor}, such as a dynamic {@code 2.+}, uses the current group, which has every release since 2.4.2. */
+	private static String mavenCoordinate(String version) {
+		Matcher matcher = LEADING_VERSION.matcher(version);
+		if (!matcher.find()) {
+			return MAVEN_COORDINATE;
+		}
+		int[] parsed = {
+				Integer.parseInt(matcher.group(1)),
+				Integer.parseInt(matcher.group(2)),
+				matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3))};
+		return Arrays.compare(parsed, FIRST_VERSION_IN_CURRENT_GROUP) < 0 ? MAVEN_COORDINATE_LEGACY : MAVEN_COORDINATE;
 	}
 
 	private State equalityState() {
