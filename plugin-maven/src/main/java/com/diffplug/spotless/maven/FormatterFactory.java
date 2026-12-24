@@ -37,6 +37,7 @@ import com.diffplug.spotless.Formatter;
 import com.diffplug.spotless.FormatterStep;
 import com.diffplug.spotless.LineEnding;
 import com.diffplug.spotless.maven.generic.EclipseWtp;
+import com.diffplug.spotless.maven.generic.EditorConfig;
 import com.diffplug.spotless.maven.generic.EndWithNewline;
 import com.diffplug.spotless.maven.generic.ForbidRegex;
 import com.diffplug.spotless.maven.generic.Idea;
@@ -115,6 +116,10 @@ public abstract class FormatterFactory {
 
 	public final void addEndWithNewline(EndWithNewline endWithNewline) {
 		addStepFactory(endWithNewline);
+	}
+
+	public final void addEditorConfig(EditorConfig editorConfig) {
+		addStepFactory(editorConfig);
 	}
 
 	public final void addIndent(Indent indent) {
