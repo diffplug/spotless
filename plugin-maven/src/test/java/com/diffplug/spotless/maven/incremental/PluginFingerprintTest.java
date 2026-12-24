@@ -1,5 +1,5 @@
 /*
- * Copyright 2021-2024 DiffPlug
+ * Copyright 2021-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,9 +21,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
@@ -34,6 +36,7 @@ import org.codehaus.plexus.util.ReaderFactory;
 import org.codehaus.plexus.util.xml.XmlStreamReader;
 import org.junit.jupiter.api.Test;
 
+import com.diffplug.spotless.FileSignature;
 import com.diffplug.spotless.Formatter;
 import com.diffplug.spotless.FormatterStep;
 import com.diffplug.spotless.LineEnding;
@@ -99,6 +102,23 @@ class PluginFingerprintTest extends MavenIntegrationHarness {
 		PluginFingerprint fingerprint2 = PluginFingerprint.from(project2, formatters2);
 
 		assertThat(fingerprint1).isNotEqualTo(fingerprint2);
+	}
+
+	@Test
+	void differentFingerprintWhenConfigFileChanges() throws Exception {
+		MavenProject project = mavenProject(VERSION_1);
+		File configFile = newFile("config");
+		Supplier<PluginFingerprint> fingerprint = () -> PluginFingerprint.from(project, singletonList(formatter(
+				FormatterStep.create("step", FileSignature.promise(configFile), FileSignature.Promised::get, state -> raw -> raw))));
+
+		PluginFingerprint missing = fingerprint.get();
+		setFile("config").toContent("1");
+		PluginFingerprint first = fingerprint.get();
+		setFile("config").toContent("2");
+		PluginFingerprint second = fingerprint.get();
+		setFile("config").toContent("1");
+
+		assertThat(first).isNotIn(missing, second).isEqualTo(fingerprint.get());
 	}
 
 	@Test
