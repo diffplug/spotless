@@ -1994,6 +1994,25 @@ spotless {
 }
 ```
 
+### EditorConfig
+
+`editorConfig()` applies these settings from the `.editorconfig` files in the project directory and its parent directories, up to the first file with `root = true`:
+
+- `indent_style`, `indent_size` and `tab_width`: converts the whitespace at the start of each line to tabs or spaces, but does not change the indentation level. A tab is 4 columns wide if no size is set
+- `trim_trailing_whitespace = true`
+- `insert_final_newline = true`
+
+```gradle
+spotless {
+  format 'misc', {
+    target '*.gradle', '*.md', '.gitignore'
+    editorConfig() // or editorConfig('1.2.0') to choose the version of org.ec4j.core:ec4j-core
+  }
+}
+```
+
+`false` and `unset` turn a setting off, also when a file further up turns it on. Other settings are ignored. For `end_of_line` and `charset`, use [`lineEndings` and `encoding`](#line-endings-and-encodings-invisible-stuff). `.editorconfig` files in subdirectories of the project are ignored too, because the up-to-date check does not know about them.
+
 <a name="license-header-options"></a>
 
 ## License header

@@ -1,5 +1,5 @@
 /*
- * Copyright 2021-2025 DiffPlug
+ * Copyright 2021-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 package com.diffplug.spotless.maven.incremental;
 
 import java.io.IOException;
+import java.io.Serializable;
 import java.io.UncheckedIOException;
 import java.util.Base64;
 import java.util.Objects;
@@ -24,6 +25,7 @@ import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginManagement;
 import org.apache.maven.project.MavenProject;
 
+import com.diffplug.spotless.ConfigurationCacheHackList;
 import com.diffplug.spotless.Formatter;
 
 /**
@@ -31,6 +33,7 @@ import com.diffplug.spotless.Formatter;
  * <ol>
  *    <li>Plugin version as configured in the POM</li>
  *    <li>Formatter instances created according to the POM configuration</li>
+ *    <li>State of the formatter steps, which has the content of the config files that a step signs</li>
  * </ol>
  */
 final class PluginFingerprint {
@@ -107,11 +110,25 @@ final class PluginFingerprint {
 			out.writeObject(plugin.getVersion());
 			for (Formatter formatter : formatters) {
 				out.writeObject(formatter);
+				out.writeObject(stateOfSteps(formatter));
 			}
 			out.flush();
 			return out.digest();
 		} catch (IOException e) {
 			throw new UncheckedIOException("Unable to serialize plugin " + plugin, e);
+		}
+	}
+
+	private static Serializable stateOfSteps(Formatter formatter) throws IOException {
+		ConfigurationCacheHackList steps = ConfigurationCacheHackList.forEquality();
+		steps.addAll(formatter.getSteps());
+		try (ObjectDigestOutputStream out = ObjectDigestOutputStream.create()) {
+			out.writeObject(steps);
+			out.flush();
+			return out.digest();
+		} catch (RuntimeException e) {
+			// The step fails again if there is a file to format, and that failure names the step and the file.
+			return e.toString();
 		}
 	}
 }

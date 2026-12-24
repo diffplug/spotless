@@ -1,5 +1,5 @@
 /*
- * Copyright 2021-2025 DiffPlug
+ * Copyright 2021-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -212,6 +212,20 @@ class UpToDateCheckingTest extends MavenIntegrationHarness {
 						"  </dependency>",
 						"</dependencies>"},
 				null));
+	}
+
+	@Test
+	void changedConfigFileIsNoticed() throws Exception {
+		writePomWithSqlSteps("<dbeaver><configFile>sqlConfig.properties</configFile></dbeaver>");
+		setFile("sqlConfig.properties").toResource("sql/dbeaver/sqlConfig.properties");
+		String path = "src/main/resources/create.sql";
+		setFile(path).toResource("sql/dbeaver/create.dirty");
+		runSpotlessApply();
+		assertFile(path).sameAsResource("sql/dbeaver/create.clean");
+
+		setFile("sqlConfig.properties").toResource("sql/dbeaver/sqlConfig2.properties");
+		runSpotlessApply();
+		assertFile(path).sameAsResource("sql/dbeaver/create.clean.alternative");
 	}
 
 	private void writePomWithUpToDateCheckingEnabled(boolean enabled) throws IOException {

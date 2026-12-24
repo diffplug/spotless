@@ -32,6 +32,9 @@ buildConfig {
   forClass("com.diffplug.spotless.asciidoc", "AsciidocBuildConfig") {
     buildConfigField("VERSION_ADOCFMT", libs.adocfmt.version)
   }
+  forClass("com.diffplug.spotless.generic", "GenericBuildConfig") {
+    buildConfigField("VERSION_EC4J", libs.ec4j.core.version)
+  }
   forClass("com.diffplug.spotless.gherkin", "GherkinBuildConfig") {
     buildConfigField("VERSION_GHERKIN_UTILS", libs.gherkin.utils.version)
     buildConfigField("VERSION_GHERKIN", libs.cucumber.gherkin.version)
@@ -72,6 +75,7 @@ val needsGlue =
         // (alphabetic order please)
         "cleanthat",
         "diktat",
+        "editorConfig",
         "flexmark",
         "gherkin",
         "googleJavaFormat",
@@ -146,6 +150,8 @@ dependencies {
   "compatDiktat1Dot2Dot5CompileOnly"(pinnedLibs.diktat.rules)
   // diktat latest supported version 2.x
   "compatDiktat2Dot0Dot0CompileOnly"(libs.diktat.runner)
+  // editorConfig
+  "editorConfigCompileOnly"(libs.ec4j.core)
   // flexmark
   "flexmarkCompileOnly"(libs.flexmark.all)
   // gherkin

@@ -71,6 +71,7 @@ import com.diffplug.spotless.cpp.ClangFormatStep;
 import com.diffplug.spotless.extra.EclipseBasedStepBuilder;
 import com.diffplug.spotless.extra.P2Provisioner;
 import com.diffplug.spotless.extra.wtp.EclipseWtpFormatterStep;
+import com.diffplug.spotless.generic.EditorConfigStep;
 import com.diffplug.spotless.generic.EndWithNewlineStep;
 import com.diffplug.spotless.generic.FenceStep;
 import com.diffplug.spotless.generic.IdeaStep;
@@ -567,6 +568,16 @@ public class FormatExtension {
 	/** Ensures that files end with a single newline. */
 	public void endWithNewline() {
 		addStep(EndWithNewlineStep.create());
+	}
+
+	/** Applies the indentation, trailing whitespace and final newline settings from the {@code .editorconfig} files in the project directory and its parents. */
+	public void editorConfig() {
+		editorConfig(EditorConfigStep.defaultVersion());
+	}
+
+	/** Same as {@link #editorConfig()}, but with the given version of {@code org.ec4j.core:ec4j-core}. */
+	public void editorConfig(String version) {
+		addStep(EditorConfigStep.create(version, getProject().getProjectDir(), provisioner()));
 	}
 
 	/** Ensures that the files are indented using spaces. */
