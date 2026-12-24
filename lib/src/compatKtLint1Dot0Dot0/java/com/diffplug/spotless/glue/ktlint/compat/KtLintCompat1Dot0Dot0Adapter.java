@@ -93,6 +93,15 @@ public class KtLintCompat1Dot0Dot0Adapter implements KtLintCompatAdapter {
 				.flatMap(loader -> loader.get().getRuleProviders().stream())
 				.collect(Collectors.toUnmodifiableSet());
 
+		// ktlint caches .editorconfig files in a static field, which outlives this build because our classloader is cached
+		new KtLintRuleEngine(
+				allRuleProviders,
+				EditorConfigDefaults.Companion.getEMPTY_EDITOR_CONFIG_DEFAULTS(),
+				EditorConfigOverride.Companion.getEMPTY_EDITOR_CONFIG_OVERRIDE(),
+				false,
+				path.getFileSystem())
+				.trimMemory();
+
 		EditorConfigDefaults editorConfig = EditorConfigDefaults.Companion.load(editorConfigPath, RuleProviderKt.propertyTypes(allRuleProviders));
 		EditorConfigOverride editorConfigOverride;
 		if (editorConfigOverrideMap.isEmpty()) {
