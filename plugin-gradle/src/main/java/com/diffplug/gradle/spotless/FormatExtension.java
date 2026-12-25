@@ -684,6 +684,26 @@ public class FormatExtension {
 			return this;
 		}
 
+		/**
+		 * Sets the separator used between the authors substituted for the {@code $AUTHORS} token
+		 * in the license header. Defaults to {@code ", "}.
+		 */
+		public LicenseHeaderConfig authorSeparator(String authorSeparator) {
+			builder = builder.withAuthorSeparator(authorSeparator);
+			replaceStep(createStep());
+			return this;
+		}
+
+		/**
+		 * Sets the author used when a file has no git history, and git has no {@code user.name}
+		 * configured, but the license header contains the {@code $AUTHORS} token.
+		 */
+		public LicenseHeaderConfig fallbackAuthor(@Nullable String fallbackAuthor) {
+			builder = builder.withFallbackAuthor(fallbackAuthor);
+			replaceStep(createStep());
+			return this;
+		}
+
 		public LicenseHeaderConfig skipLinesMatching(String skipLinesMatching) {
 			builder = builder.withSkipLinesMatching(skipLinesMatching);
 			replaceStep(createStep());

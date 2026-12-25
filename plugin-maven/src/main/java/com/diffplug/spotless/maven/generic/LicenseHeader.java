@@ -49,6 +49,12 @@ public class LicenseHeader implements FormatterStepFactory {
 	@Parameter
 	private String yearStrFmt;
 
+	@Parameter
+	private String authorSeparator;
+
+	@Parameter
+	private String fallbackAuthor;
+
 	@Override
 	public final FormatterStep newFormatterStep(FormatterStepConfig config) {
 		String delimiterString = delimiter != null ? delimiter : config.getLicenseHeaderDelimiter();
@@ -67,6 +73,12 @@ public class LicenseHeader implements FormatterStepFactory {
 					.withYearMode(yearMode)
 					.withSkipLinesMatching(skipLinesMatching)
 					.withYearStingFormat(yearStrFmt);
+			if (authorSeparator != null) {
+				builder = builder.withAuthorSeparator(authorSeparator);
+			}
+			if (fallbackAuthor != null) {
+				builder = builder.withFallbackAuthor(fallbackAuthor);
+			}
 			if (name != null) {
 				builder = builder.withName(name);
 			}

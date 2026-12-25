@@ -179,4 +179,46 @@ class LicenseHeaderTest extends GradleIntegrationHarness {
 			testSuiteUpdateWithLatest(false);
 		}
 	}
+
+	@Test
+	void authorsFromGitHistory() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			commitAs(git, "Alice", "alice@example.com", CONTENT);
+			commitAs(git, "Bob", "bob@example.com", CONTENT + "\n// updated");
+		}
+
+		setLicenseStep("licenseHeader('/** $YEAR $AUTHORS */')");
+		gradleRunner().withArguments("spotlessApply", "--stacktrace").forwardOutput().build();
+		assertFile(TEST_JAVA).hasContent("/** " + NOW + " Alice, Bob */\n" + CONTENT + "\n// updated");
+	}
+
+	@Test
+	void authorsWithCustomSeparatorAndFallback() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			// Spotless shells out to git, so the developer's own identity must not leak into
+			// the fallback of a file which has no history
+			git.getRepository().getConfig().setString("user", null, "name", "");
+			git.getRepository().getConfig().save();
+			commitAs(git, "Alice", "alice@example.com", CONTENT);
+			commitAs(git, "Bob", "bob@example.com", CONTENT + "\n// updated");
+		}
+
+		// Other.java has no git history, so the fallback author is used
+		setLicenseStep("licenseHeader('/** $YEAR $AUTHORS */').authorSeparator('; ').fallbackAuthor('Nobody')");
+		setFile("src/main/java/pkg/Other.java").toContent(CONTENT);
+		gradleRunner().withArguments("spotlessApply", "--stacktrace").forwardOutput().build();
+		assertFile(TEST_JAVA).hasContent("/** " + NOW + " Alice; Bob */\n" + CONTENT + "\n// updated");
+		assertFile("src/main/java/pkg/Other.java").hasContent("/** " + NOW + " Nobody */\n" + CONTENT);
+	}
+
+	private void commitAs(Git git, String name, String email, String content) throws Exception {
+		setFile(TEST_JAVA).toContent(content);
+		git.add().addFilepattern(TEST_JAVA).call();
+		git.commit()
+				.setMessage("commit by " + name)
+				.setAuthor(name, email)
+				.setCommitter(name, email)
+				.setSign(false)
+				.call();
+	}
 }
