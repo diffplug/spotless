@@ -8,8 +8,10 @@ We adhere to the [keepachangelog](https://keepachangelog.com/en/1.0.0/) format (
 ### Fixed
 - Fix npm/node executable discovery treating a directory (e.g. an `npm` folder inside `NODE_PATH`) as an executable. ([#3190](https://github.com/diffplug/spotless/issues/3190))
 - Fix `Cannot set the value of task ... property 'taskService'` when Spotless is applied to sibling projects but not to their parent, a regression since `8.3.0`. Applying it to the root project with `apply false` is no longer necessary. ([#2877](https://github.com/diffplug/spotless/issues/2877))
+- `buf()` no longer has to be the first step when its version is `1.74.0` or later: it formats the output of the steps before it, using `buf format --stdin-filepath`. Earlier versions and `'*'` still have to be first. ([#3254](https://github.com/diffplug/spotless/pull/3254))
 ### Changes
 - README: example for formatting Dockerfiles with prettier and `prettier-plugin-sh`. ([#3158](https://github.com/diffplug/spotless/issues/3158))
+- Bump default `buf` version `1.44.0` -> `1.76.0`. ([#3254](https://github.com/diffplug/spotless/pull/3254))
 
 ## [8.12.0] - 2026-11-21
 ### Added
