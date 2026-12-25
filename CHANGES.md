@@ -14,6 +14,7 @@ We adhere to the [keepachangelog](https://keepachangelog.com/en/1.0.0/) format (
 - Add `sortMembersByName` option to `EclipseJdtFormatterStep`. If `false`, members of the same category (and visibility) keep their original relative order instead of being sorted alphabetically. Can be overridden per file with `// @SortMembers:sortByName=false`. ([#3184](https://github.com/diffplug/spotless/issues/3184))
 ### Fixed
 - Fix npm/node executable discovery treating a directory (e.g. an `npm` folder inside `NODE_PATH`) as an executable. ([#3190](https://github.com/diffplug/spotless/issues/3190))
+- `PrinceOfSpaceStep` resolves `prince-of-space` `2.4.2` and later from its new `io.github.space-format.prince-of-space` group; versions up to `2.4.1`, including the default `2.3.1`, still resolve from `io.github.agustafson.princeofspace`. ([#3253](https://github.com/diffplug/spotless/pull/3253))
 
 ## [4.12.0] - 2026-11-21
 ### Changes

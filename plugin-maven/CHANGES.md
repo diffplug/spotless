@@ -7,6 +7,7 @@ We adhere to the [keepachangelog](https://keepachangelog.com/en/1.0.0/) format (
 - Add `<sortMembersByName>` to `<eclipse>` for Java. If `false`, members of the same category (and visibility) keep their original relative order instead of being sorted alphabetically. Can be overridden per file with `// @SortMembers:sortByName=false`. ([#3184](https://github.com/diffplug/spotless/issues/3184))
 ### Fixed
 - Fix npm/node executable discovery treating a directory (e.g. an `npm` folder inside `NODE_PATH`) as an executable. ([#3190](https://github.com/diffplug/spotless/issues/3190))
+- `<princeOfSpace>` with `<version>2.4.2</version>` or later resolves from prince-of-space's new `io.github.space-format.prince-of-space` group; versions up to `2.4.1`, including the default `2.3.1`, still resolve from `io.github.agustafson.princeofspace`. ([#3253](https://github.com/diffplug/spotless/pull/3253))
 ### Changes
 - README: example for formatting Dockerfiles with prettier and `prettier-plugin-sh`. ([#3158](https://github.com/diffplug/spotless/issues/3158))
 
