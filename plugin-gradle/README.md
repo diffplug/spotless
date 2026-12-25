@@ -181,7 +181,14 @@ If you want, you can run `./gradlew spotlessInstallGitPrePushHook` and it will i
 
 This ensures your code is always clean before it leaves your machine.
 
-If you prefer instead to have a "pre-commit" hook so that every single commit is clean, see [#623](https://github.com/diffplug/spotless/issues/623) for a workaround or to contribute a permanent fix.
+If you prefer instead that every single commit is clean, put this in `.git/hooks/pre-commit` and make the file executable:
+
+```sh
+#!/bin/sh
+./gradlew spotlessApply --staged
+```
+
+`spotlessApply --staged` formats the staged content of the files which are staged, and stages the result. It also formats these files on disk, but changes which you did not stage stay out of the commit. If the staged content has lints, the commit stops.
 
 ### Linting
 
