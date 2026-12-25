@@ -21,6 +21,7 @@ import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
@@ -38,7 +39,24 @@ public final class BufStep {
 	}
 
 	public static String defaultVersion() {
-		return "1.44.0";
+		return "1.76.0";
+	}
+
+	private static final Pattern MAJOR_MINOR = Pattern.compile("(\\d+)\\.(\\d+)");
+
+	/**
+	 * Whether {@code buf} at the given version formats the content Spotless hands it, which
+	 * {@code buf format --stdin-filepath} has made possible since 1.74.0. An earlier version,
+	 * or the wildcard {@code *}, formats the file on disk and so ignores the steps before it.
+	 */
+	public static boolean formatsStdin(String version) {
+		Matcher matcher = MAJOR_MINOR.matcher(version);
+		if (!matcher.lookingAt()) {
+			return false;
+		}
+		int major = Integer.parseInt(matcher.group(1));
+		int minor = Integer.parseInt(matcher.group(2));
+		return major > 1 || (major == 1 && minor >= 74);
 	}
 
 	private final String version;
@@ -105,7 +123,9 @@ public final class BufStep {
 			if (exeAbsPath == null) {
 				exeAbsPath = exe.confirmVersionAndGetAbsolutePath();
 			}
-			List<String> args = List.of(exeAbsPath, "format", file.getAbsolutePath());
+			List<String> args = formatsStdin(version)
+					? List.of(exeAbsPath, "format", "--stdin-filepath", file.getAbsolutePath())
+					: List.of(exeAbsPath, "format", file.getAbsolutePath());
 			return runner.exec(input.getBytes(StandardCharsets.UTF_8), args).assertExitZero(StandardCharsets.UTF_8);
 		}
 
