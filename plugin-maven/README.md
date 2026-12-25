@@ -1566,7 +1566,7 @@ RDF parsing is done via [Apache Jena](https://jena.apache.org/) in the version t
 [homepage](https://buf.build/) [buf repo](https://github.com/bufbuild/buf).
 ```xml
  <buf>
-    <version>1.44.0</version>    <!-- optional. Explicitly allow "any found version" with '*'. -->
+    <version>1.76.0</version>    <!-- optional. Explicitly allow "any found version" with '*'. -->
     <pathToExe>/path/to/buf</pathToExe>  <!-- optional: if buf isn't in your path -->
  </buf>        
 ```

@@ -38,7 +38,7 @@ public final class BufStep {
 	}
 
 	public static String defaultVersion() {
-		return "1.44.0";
+		return "1.76.0";
 	}
 
 	private final String version;
