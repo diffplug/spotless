@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.services.BuildService;
 import org.gradle.api.services.BuildServiceParameters;
@@ -43,9 +44,8 @@ import com.diffplug.spotless.LintState;
 import com.diffplug.spotless.LintSuppression;
 import com.diffplug.spotless.extra.GitIndex;
 import com.diffplug.spotless.extra.GitIndex.StagedFile;
-import com.diffplug.spotless.protobuf.BufStep;
 
-/** Applies one format to the staged content of the files which are staged in git, and to the same files on disk. */
+/** Applies one format to the files which are staged in git. Files with unstaged changes do not change on disk. */
 @UntrackedTask(because = "works on the git index")
 public abstract class SpotlessApplyStaged extends SpotlessTask {
 	/** Git allows only one process at a time to write to the index. */
@@ -55,13 +55,28 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 	@Override
 	abstract DirectoryProperty getProjectDir();
 
+	/** Only the repository of the root project is used, because a git hook sets GIT_DIR and GIT_INDEX_FILE for it. */
+	@Internal
+	abstract DirectoryProperty getRootDir();
+
+	@Internal
+	abstract Property<Boolean> getHasBuf();
+
 	void init(Provider<SpotlessTaskService> service) {
 		usesService(service);
 		usesService(getProject().getGradle().getSharedServices()
 				.registerIfAbsent("SpotlessGitIndexLock", IndexLock.class, spec -> spec.getMaxParallelUsages().set(1)));
 		getTaskService().set(service);
 		getProjectDir().set(getProject().getProjectDir());
-		onlyIf("files are staged", task -> getTaskService().get().hasStagedFiles(getProjectDir().get().getAsFile()));
+		getRootDir().set(getProject().getRootDir());
+		onlyIf("files are staged", task -> {
+			try {
+				return getTaskService().get().hasStagedFiles(getRootDir().get().getAsFile(), getProjectDir().get().getAsFile());
+			} catch (RuntimeException e) {
+				// Gradle hides this error, but not the same error in the action
+				return true;
+			}
+		});
 	}
 
 	@TaskAction
@@ -70,7 +85,7 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 			throw new GradleException("You must specify 'Iterable<File> target'");
 		}
 		File projectDir = getProjectDir().get().getAsFile();
-		GitIndex index = GitIndex.of(projectDir);
+		GitIndex index = GitIndex.of(getRootDir().get().getAsFile());
 		Set<File> targetFiles = getTarget().getFiles();
 		List<StagedFile> stagedFiles = index.stagedFiles(projectDir, null).stream()
 				.filter(stagedFile -> targetFiles.contains(stagedFile.file()))
@@ -84,6 +99,7 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 		if (stagedFiles.isEmpty()) {
 			return;
 		}
+		Set<File> partlyStagedFiles = index.filesWithUnstagedChanges(projectDir);
 
 		Map<StagedFile, byte[]> cleanIndex = new LinkedHashMap<>();
 		Map<File, byte[]> cleanDisk = new LinkedHashMap<>();
@@ -92,14 +108,13 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 			for (StagedFile stagedFile : stagedFiles) {
 				File file = stagedFile.file();
 				String relativePath = LintSuppression.relativizeAsUnix(projectDir, file);
-				byte[] staged = index.read(stagedFile);
-				byte[] disk = Files.readAllBytes(file.toPath());
-				boolean isPartlyStaged = !Arrays.equals(staged, disk);
-				if (isPartlyStaged && formatter.getSteps().stream().anyMatch(step -> step.getName().equals(BufStep.name()))) {
+				boolean isPartlyStaged = partlyStagedFiles.contains(file);
+				if (isPartlyStaged && getHasBuf().get()) {
 					throw new GradleException(relativePath + " has changes which are not staged, and `buf` can only format the file on disk.  Stage or stash these changes.");
 				}
 
-				LintState stagedState = LintState.of(formatter, file, staged).withRemovedSuppressions(formatter, relativePath, getLintSuppressions());
+				byte[] staged = index.read(stagedFile);
+				LintState stagedState = lintState(formatter, file, staged).withRemovedSuppressions(formatter, relativePath, getLintSuppressions());
 				if (stagedState.isHasLints()) {
 					lints.put(relativePath, stagedState.getLintsByStep(formatter));
 				}
@@ -107,10 +122,13 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 				if (cleanStaged != staged) {
 					cleanIndex.put(stagedFile, cleanStaged);
 				}
-				// lints which are not part of the commit must not stop the commit
-				byte[] cleanFile = isPartlyStaged ? clean(LintState.of(formatter, file, disk).getDirtyState(), disk, relativePath) : cleanStaged;
-				if (!Arrays.equals(cleanFile, disk)) {
-					cleanDisk.put(file, cleanFile);
+				if (!isPartlyStaged) {
+					// the line endings and the filters of git can make the file on disk different
+					byte[] disk = Files.readAllBytes(file.toPath());
+					byte[] cleanFile = Arrays.equals(staged, disk) ? cleanStaged : clean(lintState(formatter, file, disk).getDirtyState(), disk, relativePath);
+					if (!Arrays.equals(cleanFile, disk)) {
+						cleanDisk.put(file, cleanFile);
+					}
 				}
 			}
 		}
@@ -123,6 +141,14 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 		setDidWork(!cleanIndex.isEmpty() || !cleanDisk.isEmpty());
 		if (!lints.isEmpty()) {
 			throw new GradleException(SpotlessTaskService.lintsErrorMsg(lints, false));
+		}
+	}
+
+	private static LintState lintState(Formatter formatter, File file, byte[] content) {
+		try {
+			return LintState.of(formatter, file, content);
+		} catch (Throwable e) {
+			throw new IllegalArgumentException("Issue processing file: " + file, e);
 		}
 	}
 

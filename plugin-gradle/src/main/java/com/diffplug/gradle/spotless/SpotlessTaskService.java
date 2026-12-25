@@ -131,8 +131,8 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 
 	private final Map<File, List<StagedFile>> stagedFiles = new ConcurrentHashMap<>();
 
-	boolean hasStagedFiles(File directory) {
-		GitIndex index = GitIndex.of(directory);
+	boolean hasStagedFiles(File rootDir, File directory) {
+		GitIndex index = GitIndex.of(rootDir);
 		return stagedFiles.computeIfAbsent(index.getWorkTree(), workTree -> ThrowingEx.get(() -> index.stagedFiles(workTree, null)))
 				.stream().anyMatch(stagedFile -> stagedFile.file().toPath().startsWith(directory.toPath()));
 	}

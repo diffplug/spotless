@@ -20,8 +20,11 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
 
@@ -55,12 +58,11 @@ public final class GitIndex {
 
 	/** Returns the files in the given directory whose staged content is different from the given tree, or from {@code HEAD}. */
 	public List<StagedFile> stagedFiles(File directory, @Nullable String tree) throws IOException, InterruptedException {
-		String pathspec = FileSignature.pathNativeToUnix(workTree.toPath().relativize(directory.toPath()).toString());
 		List<String> args = new ArrayList<>(List.of("--literal-pathspecs", "diff", "--cached", "--raw", "-z", "--no-abbrev", "--no-renames", "--diff-filter=AMT"));
 		if (tree != null) {
 			args.add(tree);
 		}
-		args.addAll(List.of("--", pathspec.isEmpty() ? "." : pathspec));
+		args.addAll(List.of("--", pathspec(directory)));
 		String output = new String(git(null, args), StandardCharsets.UTF_8);
 
 		List<StagedFile> stagedFiles = new ArrayList<>();
@@ -77,6 +79,12 @@ public final class GitIndex {
 		return stagedFiles;
 	}
 
+	/** Returns the files in the given directory which have changes on disk that are not staged. */
+	public Set<File> filesWithUnstagedChanges(File directory) throws IOException, InterruptedException {
+		String output = new String(git(null, List.of("--literal-pathspecs", "diff", "--name-only", "--no-ext-diff", "-z", "--", pathspec(directory))), StandardCharsets.UTF_8);
+		return Arrays.stream(output.split("\0")).map(path -> new File(workTree, path)).collect(Collectors.toSet());
+	}
+
 	/** Returns the staged content, with the same line endings and filters as a checkout. */
 	public byte[] read(StagedFile stagedFile) throws IOException, InterruptedException {
 		return git(null, List.of("cat-file", "--filters", "--path=" + stagedFile.path(), stagedFile.objectId()));
@@ -87,11 +95,30 @@ public final class GitIndex {
 		ByteArrayOutputStream indexInfo = new ByteArrayOutputStream();
 		for (Map.Entry<StagedFile, byte[]> entry : contents.entrySet()) {
 			StagedFile stagedFile = entry.getKey();
-			byte[] objectId = git(entry.getValue(), List.of("hash-object", "-w", "--stdin", "--path=" + stagedFile.path()));
+			String filters = keepsCrlf(stagedFile, entry.getValue()) ? "--no-filters" : "--path=" + stagedFile.path();
+			byte[] objectId = git(entry.getValue(), List.of("hash-object", "-w", "--stdin", filters));
 			String line = stagedFile.mode() + " " + new String(objectId, StandardCharsets.UTF_8).trim() + "\t" + stagedFile.path() + "\0";
 			indexInfo.write(line.getBytes(StandardCharsets.UTF_8));
 		}
 		git(indexInfo.toByteArray(), List.of("update-index", "-z", "--index-info"));
+	}
+
+	/** Like {@code git add}, which does not convert the line endings of a file that is already staged with CRLF. */
+	private boolean keepsCrlf(StagedFile stagedFile, byte[] newContent) throws IOException, InterruptedException {
+		if (!containsCrlf(newContent)) {
+			return false;
+		}
+		byte[] blob = git(null, List.of("cat-file", "blob", stagedFile.objectId()));
+		return containsCrlf(blob) && Arrays.equals(blob, read(stagedFile));
+	}
+
+	private static boolean containsCrlf(byte[] content) {
+		return new String(content, StandardCharsets.ISO_8859_1).contains("\r\n");
+	}
+
+	private String pathspec(File directory) {
+		String path = FileSignature.pathNativeToUnix(workTree.toPath().relativize(directory.toPath()).toString());
+		return path.isEmpty() ? "." : path;
 	}
 
 	private byte[] git(@Nullable byte[] stdin, List<String> args) throws IOException, InterruptedException {
@@ -99,7 +126,8 @@ public final class GitIndex {
 		command.add("git");
 		command.addAll(args);
 		try (ProcessRunner runner = new ProcessRunner()) {
-			ProcessRunner.Result result = runner.exec(workTree, null, stdin, command);
+			// without a map, a Gradle daemon gives git empty values for the GIT_* variables of a previous build
+			ProcessRunner.Result result = runner.exec(workTree, Map.of(), stdin, command);
 			if (result.exitNotZero()) {
 				throw new IOException(result.toString());
 			}

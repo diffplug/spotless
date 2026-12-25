@@ -188,7 +188,7 @@ If you prefer instead that every single commit is clean, put this in `.git/hooks
 ./gradlew spotlessApply --staged
 ```
 
-`spotlessApply --staged` formats the staged content of the files which are staged, and stages the result. It also formats these files on disk, but changes which you did not stage stay out of the commit. If the staged content has lints, the commit stops.
+`spotlessApply --staged` is like `spotlessApply`, but only for the files in the staging area. If you staged only a part of a file, only the staged part is formatted, and the file on disk does not change. If the staged content has lints, the commit stops.
 
 ### Linting
 

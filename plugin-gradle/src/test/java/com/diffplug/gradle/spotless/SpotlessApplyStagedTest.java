@@ -17,9 +17,13 @@ package com.diffplug.gradle.spotless;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
@@ -41,6 +45,7 @@ class SpotlessApplyStagedTest extends GradleIntegrationHarness {
 		git("config", "user.email", "test@example.com");
 		git("config", "commit.gpgsign", "false");
 		git("config", "core.autocrlf", "false");
+		git("config", "core.hooksPath", ".git/hooks");
 		setFile(".gitattributes").toContent("* text=auto eol=lf\n*.crlf text eol=crlf\n");
 		setFile("build.gradle").toLines(
 				"plugins { id 'com.diffplug.spotless' }",
@@ -74,7 +79,7 @@ class SpotlessApplyStagedTest extends GradleIntegrationHarness {
 
 		applyStaged().build();
 		assertThat(staged("partly staged.txt")).isEqualTo("staged\n");
-		assertFile("partly staged.txt").hasContent("staged\nnot staged\n");
+		assertFile("partly staged.txt").hasContent("staged  \nnot staged  ");
 		assertFile("untracked.txt").hasContent("untracked  ");
 
 		setFile("second.txt").toContent("second  ");
@@ -86,12 +91,36 @@ class SpotlessApplyStagedTest extends GradleIntegrationHarness {
 
 	@Test
 	void lineEndingsOfGitAttributes() throws Exception {
-		setFile("windows.crlf").toContent("a  \r\nb\r\n");
+		setFile("windows.crlf").toContent("a  \nb\n");
 		git("add", "windows.crlf");
 
 		applyStaged().build();
 		assertThat(staged("windows.crlf")).isEqualTo("a\nb\n");
 		assertFile("windows.crlf").hasContent("a\r\nb\r\n");
+	}
+
+	@Test
+	void crlfInTheRepository() throws Exception {
+		setFile(".gitattributes").toContent("");
+		setFile("a.txt").toContent("a  \r\nb\r\n");
+		git("add", "a.txt");
+		git("config", "core.autocrlf", "true");
+
+		applyStaged().build();
+		assertThat(staged("a.txt")).isEqualTo("a\r\nb\r\n");
+		assertFile("a.txt").hasContent("a\r\nb\r\n");
+	}
+
+	@Test
+	void bufNeedsTheFileOnDisk() throws Exception {
+		setFile("build.gradle").toLines(
+				"plugins { id 'com.diffplug.spotless' }",
+				"spotless { protobuf { buf(); toggleOffOn() } }");
+		setFile("a.proto").toContent("syntax = \"proto3\";\n");
+		git("add", "a.proto");
+		setFile("a.proto").toContent("syntax = \"proto3\";\nmessage NotStaged {}\n");
+
+		assertThat(applyStaged().buildAndFail().getOutput()).contains("a.proto has changes which are not staged");
 	}
 
 	@Test
@@ -142,9 +171,42 @@ class SpotlessApplyStagedTest extends GradleIntegrationHarness {
 		assertThat(result.task(":b:spotlessJavaApplyStaged").getOutcome()).isEqualTo(TaskOutcome.SKIPPED);
 	}
 
-	private GradleRunner applyStaged(String... otherTasks) throws IOException {
-		List<String> arguments = new ArrayList<>(List.of("spotlessApply", "--staged"));
-		arguments.addAll(List.of(otherTasks));
+	@Test
+	void temporaryIndexOfCommitAll() throws Exception {
+		setFile("a.txt").toContent("a  \n");
+		git("add", "a.txt");
+		File commitIndex = newFile(".git/commit-index");
+		Files.copy(newFile(".git/index").toPath(), commitIndex.toPath());
+		Map<String, String> hookEnvironment = new HashMap<>(System.getenv());
+		hookEnvironment.put("GIT_INDEX_FILE", commitIndex.getAbsolutePath());
+
+		applyStaged().withEnvironment(hookEnvironment).build();
+		assertThat(staged("a.txt")).isEqualTo("a  \n");
+		assertFile("a.txt").hasContent("a\n");
+
+		setFile("a.txt").toContent("a  \n");
+		applyStaged().build();
+		assertThat(staged("a.txt")).isEqualTo("a\n");
+	}
+
+	@Test
+	void otherRepositoriesAreSkipped() throws Exception {
+		setFile("settings.gradle").toContent("include 'other'");
+		setFile("other/build.gradle").toContent(read("build.gradle"));
+		setFile("a.txt").toContent("a  \n");
+		setFile("other/b.txt").toContent("b  \n");
+		git("add", "a.txt");
+		git("init", "other");
+		git("-C", "other", "add", "b.txt");
+
+		applyStaged().build();
+		assertThat(staged("a.txt")).isEqualTo("a\n");
+		assertThat(git("-C", "other", "cat-file", "blob", ":b.txt")).isEqualTo("b  \n");
+	}
+
+	private GradleRunner applyStaged(String... tasksBefore) throws IOException {
+		List<String> arguments = new ArrayList<>(List.of(tasksBefore));
+		arguments.addAll(List.of("spotlessApply", "--staged"));
 		return gradleRunner().withArguments(arguments);
 	}
 

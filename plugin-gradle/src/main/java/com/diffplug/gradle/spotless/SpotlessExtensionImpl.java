@@ -24,6 +24,9 @@ import org.gradle.api.plugins.JavaBasePlugin;
 import org.gradle.api.tasks.TaskContainer;
 import org.gradle.api.tasks.TaskProvider;
 
+import com.diffplug.spotless.FormatterStep;
+import com.diffplug.spotless.protobuf.BufStep;
+
 public class SpotlessExtensionImpl extends SpotlessExtension {
 	final TaskProvider<?> rootCheckTask;
 	final TaskProvider<SpotlessApplyAll> rootApplyTask;
@@ -91,7 +94,10 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 			task.setEnabled(ideHook.paths == null);
 			task.mustRunAfter(BasePlugin.CLEAN_TASK_NAME);
 		});
-		project.afterEvaluate(unused -> applyStagedTask.configure(task -> setupTask(formatExtension, task)));
+		project.afterEvaluate(unused -> applyStagedTask.configure(task -> {
+			setupTask(formatExtension, task);
+			task.getHasBuf().set(formatExtension.steps.stream().anyMatch(step -> step.getName().equals(BufStep.name())));
+		}));
 		// if the user runs `spotlessApply --staged` and check, make sure that apply happens first
 		spotlessTask.configure(task -> task.mustRunAfter(rootApplyTask.flatMap(SpotlessApplyAll::getStaged)
 				.map(staged -> staged ? List.of(applyStagedTask) : List.of())));
@@ -129,7 +135,10 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 			lazyAction.execute(formatExtension);
 		}
 		formatExtension.lazyActions.clear();
-		// and now we'll setup the task
+		// and now we'll setup the task, without the changes that this makes to the steps
+		List<FormatterStep> steps = List.copyOf(formatExtension.steps);
 		formatExtension.setupTask(task);
+		formatExtension.steps.clear();
+		formatExtension.steps.addAll(steps);
 	}
 }
