@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 DiffPlug
+ * Copyright 2024-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,6 +46,19 @@ class BufMavenIntegrationTest extends MavenIntegrationHarness {
 				"<licenseHeader>",
 				" <content>/* (C) 2022 */</content>",
 				"</licenseHeader>");
+		setFile("buf.proto").toResource("protobuf/buf/license.proto");
+		mavenRunner().withArguments("spotless:apply").runNoError();
+		assertFile("buf.proto").sameAsResource("protobuf/buf/license.proto.clean");
+	}
+
+	@Test
+	void bufAfterLicense() throws Exception {
+		writePomWithProtobufSteps(
+				"<licenseHeader>",
+				" <content>/* (C) 2022 */</content>",
+				"</licenseHeader>",
+				"<buf>",
+				"</buf>");
 		setFile("buf.proto").toResource("protobuf/buf/license.proto");
 		mavenRunner().withArguments("spotless:apply").runNoError();
 		assertFile("buf.proto").sameAsResource("protobuf/buf/license.proto.clean");

@@ -1,5 +1,5 @@
 /*
- * Copyright 2022-2023 DiffPlug
+ * Copyright 2022-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -66,8 +66,8 @@ public class ProtobufExtension extends FormatExtension implements HasBuiltinDeli
 
 		BufFormatExtension(String version) {
 			this.step = BufStep.withVersion(version);
-			if (!steps.isEmpty()) {
-				throw new IllegalArgumentException("buf() must be the first step, move other steps after it. Thumbs up [this issue](https://github.com/bufbuild/buf/issues/1035) for a resolution, see [here](https://github.com/diffplug/spotless/pull/1208#discussion_r1264439669) for more details on the problem.");
+			if (!steps.isEmpty() && !BufStep.formatsStdin(version)) {
+				throw new IllegalArgumentException("buf() must be the first step unless its version is 1.74.0 or later: an earlier version, or '*', formats the file on disk and ignores the steps before it. Move other steps after it, see [here](https://github.com/diffplug/spotless/pull/1208#discussion_r1264439669) for more details on the problem.");
 			}
 			addStep(createStep());
 		}

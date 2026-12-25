@@ -1571,6 +1571,8 @@ RDF parsing is done via [Apache Jena](https://jena.apache.org/) in the version t
  </buf>        
 ```
 
+**WARNING** with a `buf` version earlier than `1.74.0`, or with `*`, this step **must** be the first step in the chain, steps before it will be ignored.
+
 
 ## CSS
 
