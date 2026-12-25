@@ -15,11 +15,16 @@
  */
 package com.diffplug.spotless.maven.generic;
 
+import java.time.YearMonth;
+
+import org.eclipse.jgit.api.Git;
 import org.junit.jupiter.api.Test;
 
+import com.diffplug.spotless.ClearGitConfig;
 import com.diffplug.spotless.maven.MavenIntegrationHarness;
 
 class LicenseHeaderTest extends MavenIntegrationHarness {
+	private static final String NOW = String.valueOf(YearMonth.now().getYear());
 	private static final String KEY_LICENSE = "license/TestLicense";
 	private static final String KOTLIN_LICENSE_HEADER = "// Hello, I'm Kotlin license header";
 	private static final String TEST_JAVA = "src/main/java/pkg/Test.java";
@@ -206,6 +211,60 @@ class LicenseHeaderTest extends MavenIntegrationHarness {
 		setFile(path).toResource("license/MissingLicense.test");
 		mavenRunner().withArguments("spotless:apply").runNoError();
 		assertFile(path).sameAsResource("license/HasLicense.test");
+	}
+
+	@Test
+	@ClearGitConfig
+	void authorsFromGitHistory() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			commitAs(git, "Alice", "alice@example.com", CONTENT);
+			commitAs(git, "Bob", "bob@example.com", CONTENT + "\n// updated");
+		}
+
+		writePomWithJavaSteps(
+				"<licenseHeader>",
+				"  <content>/** $YEAR $AUTHORS */</content>",
+				"</licenseHeader>");
+
+		mavenRunner().withArguments("spotless:apply").runNoError();
+		assertFile(TEST_JAVA).hasContent("/** " + NOW + " Alice, Bob */\n" + CONTENT + "\n// updated");
+	}
+
+	@Test
+	@ClearGitConfig
+	void authorsWithCustomSeparatorAndFallback() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			// Spotless shells out to git, so the developer's own identity must not leak into
+			// the fallback of a file which has no history
+			git.getRepository().getConfig().setString("user", null, "name", "");
+			git.getRepository().getConfig().save();
+			commitAs(git, "Alice", "alice@example.com", CONTENT);
+			commitAs(git, "Bob", "bob@example.com", CONTENT + "\n// updated");
+		}
+
+		// Other.java has no git history, so the fallback author is used
+		writePomWithJavaSteps(
+				"<licenseHeader>",
+				"  <content>/** $YEAR $AUTHORS */</content>",
+				"  <authorSeparator>|</authorSeparator>",
+				"  <fallbackAuthor>Nobody</fallbackAuthor>",
+				"</licenseHeader>");
+
+		setFile("src/main/java/pkg/Other.java").toContent(CONTENT);
+		mavenRunner().withArguments("spotless:apply").runNoError();
+		assertFile(TEST_JAVA).hasContent("/** " + NOW + " Alice|Bob */\n" + CONTENT + "\n// updated");
+		assertFile("src/main/java/pkg/Other.java").hasContent("/** " + NOW + " Nobody */\n" + CONTENT);
+	}
+
+	private void commitAs(Git git, String name, String email, String content) throws Exception {
+		setFile(TEST_JAVA).toContent(content);
+		git.add().addFilepattern(TEST_JAVA).call();
+		git.commit()
+				.setMessage("commit by " + name)
+				.setAuthor(name, email)
+				.setCommitter(name, email)
+				.setSign(false)
+				.call();
 	}
 
 	private void testUnsupportedFile(String file) throws Exception {

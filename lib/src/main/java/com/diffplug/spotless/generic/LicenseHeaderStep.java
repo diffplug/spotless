@@ -19,13 +19,18 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,6 +54,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 public final class LicenseHeaderStep {
 	public static final String DEFAULT_JAVA_HEADER_DELIMITER = "(package|import|public|class|module) ";
 	public static final String DEFAULT_YEAR_STR_FORMAT = "%s";
+	public static final String DEFAULT_AUTHOR_SEPARATOR = ", ";
 	private static final Logger LOGGER = LoggerFactory.getLogger(LicenseHeaderStep.class);
 
 	public enum YearMode {
@@ -60,7 +66,7 @@ public final class LicenseHeaderStep {
 	}
 
 	public static LicenseHeaderStep headerDelimiter(ThrowingEx.Supplier<String> headerLazy, String delimiter) {
-		return new LicenseHeaderStep(null, null, headerLazy, delimiter, DEFAULT_YEAR_DELIMITER, () -> YearMode.PRESERVE, null, null);
+		return new LicenseHeaderStep(null, null, headerLazy, delimiter, DEFAULT_YEAR_DELIMITER, () -> YearMode.PRESERVE, null, null, DEFAULT_AUTHOR_SEPARATOR, null);
 	}
 
 	final String name;
@@ -71,8 +77,10 @@ public final class LicenseHeaderStep {
 	final String yearStrFmt;
 	final Supplier<YearMode> yearMode;
 	final @Nullable String skipLinesMatching;
+	final String authorSeparator;
+	final @Nullable String fallbackAuthor;
 
-	private LicenseHeaderStep(@Nullable String name, @Nullable String contentPattern, ThrowingEx.Supplier<String> headerLazy, String delimiter, String yearSeparator, Supplier<YearMode> yearMode, @Nullable String skipLinesMatching, @Nullable String yearStrFmt) {
+	private LicenseHeaderStep(@Nullable String name, @Nullable String contentPattern, ThrowingEx.Supplier<String> headerLazy, String delimiter, String yearSeparator, Supplier<YearMode> yearMode, @Nullable String skipLinesMatching, @Nullable String yearStrFmt, String authorSeparator, @Nullable String fallbackAuthor) {
 		this.name = sanitizeName(name);
 		this.contentPattern = sanitizePattern(contentPattern);
 		this.headerLazy = Objects.requireNonNull(headerLazy);
@@ -81,6 +89,8 @@ public final class LicenseHeaderStep {
 		this.yearMode = Objects.requireNonNull(yearMode);
 		this.yearStrFmt = yearStrFmt;
 		this.skipLinesMatching = sanitizePattern(skipLinesMatching);
+		this.authorSeparator = Objects.requireNonNull(authorSeparator);
+		this.fallbackAuthor = fallbackAuthor;
 	}
 
 	public String getName() {
@@ -88,11 +98,11 @@ public final class LicenseHeaderStep {
 	}
 
 	public LicenseHeaderStep withName(String name) {
-		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt);
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 	}
 
 	public LicenseHeaderStep withContentPattern(String contentPattern) {
-		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt);
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 	}
 
 	public LicenseHeaderStep withHeaderString(String header) {
@@ -100,15 +110,15 @@ public final class LicenseHeaderStep {
 	}
 
 	public LicenseHeaderStep withHeaderLazy(ThrowingEx.Supplier<String> headerLazy) {
-		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt);
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 	}
 
 	public LicenseHeaderStep withDelimiter(String delimiter) {
-		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt);
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 	}
 
 	public LicenseHeaderStep withYearSeparator(String yearSeparator) {
-		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt);
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 	}
 
 	public LicenseHeaderStep withYearMode(YearMode yearMode) {
@@ -116,15 +126,30 @@ public final class LicenseHeaderStep {
 	}
 
 	public LicenseHeaderStep withYearModeLazy(Supplier<YearMode> yearMode) {
-		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt);
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 	}
 
 	public LicenseHeaderStep withYearStingFormat(String yearStrFmt) {
-		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt);
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 	}
 
 	public LicenseHeaderStep withSkipLinesMatching(@Nullable String skipLinesMatching) {
-		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt);
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
+	}
+
+	/**
+	 * Sets the separator used between the authors substituted for the {@code $AUTHORS} token.
+	 * Defaults to {@code ", "}.
+	 */
+	public LicenseHeaderStep withAuthorSeparator(String authorSeparator) {
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
+	}
+
+	/**
+	 * Sets the author used when a file has no git history and git has no {@code user.name} configured.
+	 */
+	public LicenseHeaderStep withFallbackAuthor(@Nullable String fallbackAuthor) {
+		return new LicenseHeaderStep(name, contentPattern, headerLazy, delimiter, yearSeparator, yearMode, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 	}
 
 	private static class SetLicenseHeaderYearsFromGitHistory implements SerializedFunction<Runtime, FormatterFunc> {
@@ -141,7 +166,7 @@ public final class LicenseHeaderStep {
 		if (yearMode.get() == YearMode.SET_FROM_GIT) {
 			formatterStep = FormatterStep.createLazy(name, () -> {
 				boolean updateYear = false; // doesn't matter
-				return new Runtime(headerLazy.get(), delimiter, yearSeparator, updateYear, skipLinesMatching, yearStrFmt);
+				return new Runtime(headerLazy.get(), delimiter, yearSeparator, updateYear, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 			}, new SetLicenseHeaderYearsFromGitHistory());
 		} else {
 			formatterStep = FormatterStep.createLazy(name, () -> {
@@ -158,7 +183,7 @@ public final class LicenseHeaderStep {
 				default:
 					throw new IllegalStateException(yearMode.toString());
 				}
-				return new Runtime(headerLazy.get(), delimiter, yearSeparator, updateYear, skipLinesMatching, yearStrFmt);
+				return new Runtime(headerLazy.get(), delimiter, yearSeparator, updateYear, skipLinesMatching, yearStrFmt, authorSeparator, fallbackAuthor);
 			}, step -> FormatterFunc.needsFile(step::format));
 		}
 		if (contentPattern == null) {
@@ -197,6 +222,7 @@ public final class LicenseHeaderStep {
 
 	private static final String DEFAULT_NAME_PREFIX = LicenseHeaderStep.class.getName();
 	private static final String DEFAULT_YEAR_DELIMITER = "-";
+	private static final String AUTHORS_TOKEN = "$AUTHORS";
 	private static final List<String> YEAR_TOKENS = Arrays.asList("$YEAR", "$today.year");
 
 	private static final SerializableFileFilter UNSUPPORTED_JVM_FILES_FILTER = SerializableFileFilter.skipFilesNamed(
@@ -217,23 +243,28 @@ public final class LicenseHeaderStep {
 	}
 
 	private static final class Runtime implements Serializable {
-		private static final long serialVersionUID = 1475199492829130965L;
+		private static final long serialVersionUID = 1475199492829130966L;
+
+		private static final Pattern FILENAME_PATTERN = Pattern.compile("\\$FILE");
+		private static final Pattern AUTHORS_PATTERN = Pattern.compile("\\$AUTHORS");
 
 		private final Pattern delimiterPattern;
 		private final @Nullable Pattern skipLinesMatching;
 		private final String yearStrFormat;
-		private final String yearSepOrFull;
+		private final String yearSeparator;
+		private final String authorSeparator;
+		private final @Nullable String fallbackAuthor;
 		private final @Nullable String yearToday;
-		private final @Nullable String beforeYear;
-		private final @Nullable String afterYear;
 		private final boolean updateYearWithLatest;
-		private final boolean licenseHeaderWithRange;
 		private final boolean hasFileToken;
-
-		private static final Pattern FILENAME_PATTERN = Pattern.compile("\\$FILE");
+		private final boolean hasAuthorToken;
+		/** The license header with {@code $AUTHORS} still in place, so it can be resolved per file. */
+		private final String licenseHeader;
+		/** Cache of the git authors of each file, keyed by absolute path. Never serialized. */
+		private transient ConcurrentHashMap<String, String> authorsCache;
 
 		/** The license that we'd like enforced. */
-		private Runtime(String licenseHeader, String delimiter, String yearSeparator, boolean updateYearWithLatest, @Nullable String skipLinesMatching, @Nullable String yearStrFormat) {
+		private Runtime(String licenseHeader, String delimiter, String yearSeparator, boolean updateYearWithLatest, @Nullable String skipLinesMatching, @Nullable String yearStrFormat, String authorSeparator, @Nullable String fallbackAuthor) {
 			if (delimiter.contains("\n")) {
 				throw new IllegalArgumentException("The delimiter must not contain any newlines.");
 			}
@@ -245,33 +276,20 @@ public final class LicenseHeaderStep {
 			this.delimiterPattern = Pattern.compile('^' + delimiter, Pattern.UNIX_LINES | Pattern.MULTILINE);
 			this.skipLinesMatching = skipLinesMatching == null ? null : Pattern.compile(skipLinesMatching);
 			this.yearStrFormat = yearStrFormat == null ? DEFAULT_YEAR_STR_FORMAT : yearStrFormat;
+			this.yearSeparator = yearSeparator;
+			this.authorSeparator = authorSeparator;
+			this.fallbackAuthor = fallbackAuthor;
+			this.licenseHeader = licenseHeader;
 			this.hasFileToken = FILENAME_PATTERN.matcher(licenseHeader).find();
+			this.hasAuthorToken = AUTHORS_PATTERN.matcher(licenseHeader).find();
+			this.yearToday = getYearToken(licenseHeader).isPresent() ? String.valueOf(YearMonth.now().getYear()) : null;
+			this.updateYearWithLatest = yearToday != null && updateYearWithLatest;
+			this.authorsCache = new ConcurrentHashMap<>();
+		}
 
-			Optional<String> yearToken = getYearToken(licenseHeader);
-			if (yearToken.isPresent()) {
-				this.yearToday = String.valueOf(YearMonth.now().getYear());
-				int yearTokenIndex = licenseHeader.indexOf(yearToken.orElseThrow());
-				this.beforeYear = licenseHeader.substring(0, yearTokenIndex);
-				this.afterYear = licenseHeader.substring(yearTokenIndex + yearToken.orElseThrow().length());
-				this.yearSepOrFull = yearSeparator;
-				this.updateYearWithLatest = updateYearWithLatest;
-
-				boolean hasHeaderWithRange = false;
-				int yearPlusSep = 4 + yearSeparator.length();
-				if (beforeYear.endsWith(yearSeparator) && yearTokenIndex > yearPlusSep) {
-					// year from in range
-					String yearFrom = licenseHeader.substring(yearTokenIndex - yearPlusSep, yearTokenIndex).substring(0, 4);
-					hasHeaderWithRange = YYYY.matcher(yearFrom).matches();
-				}
-				this.licenseHeaderWithRange = hasHeaderWithRange;
-			} else {
-				this.yearToday = null;
-				this.beforeYear = null;
-				this.afterYear = null;
-				this.yearSepOrFull = licenseHeader;
-				this.updateYearWithLatest = false;
-				this.licenseHeaderWithRange = false;
-			}
+		private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+			in.defaultReadObject();
+			this.authorsCache = new ConcurrentHashMap<>();
 		}
 
 		/**
@@ -312,8 +330,60 @@ public final class LicenseHeaderStep {
 		}
 
 		private String addOrUpdateLicenseHeader(String raw, File file) {
-			raw = replaceYear(raw);
+			String resolvedLicenseHeader = resolveLicenseHeader(file);
+			raw = replaceYear(raw, headerParts(resolvedLicenseHeader));
 			return replaceFileName(raw, file);
+		}
+
+		/** The license header with {@code $AUTHORS} substituted for the authors of the given file. */
+		private String resolveLicenseHeader(File file) {
+			if (!hasAuthorToken) {
+				return licenseHeader;
+			}
+			return licenseHeader.replace(AUTHORS_TOKEN, authorsFor(file));
+		}
+
+		/** The authors that touched the file, oldest first, as reported by git. */
+		private String authorsFor(File file) {
+			return authorsCache.computeIfAbsent(file.getAbsolutePath(), path -> {
+				Set<String> authors = new LinkedHashSet<>(runGit(file, "log", "--follow", "--reverse", "--format=%aN", "--", file.getAbsolutePath()));
+				if (authors.isEmpty()) {
+					authors.addAll(runGit(file, "config", "--get", "user.name"));
+				}
+				if (authors.isEmpty() && fallbackAuthor != null) {
+					authors.add(fallbackAuthor);
+				}
+				return String.join(authorSeparator, authors);
+			});
+		}
+
+		/** Runs a git command in the directory of the given file, returning its stdout lines. */
+		private static List<String> runGit(File file, String... args) {
+			List<String> fullCmd = new ArrayList<>(args.length + 1);
+			fullCmd.add("git");
+			fullCmd.addAll(Arrays.asList(args));
+			ProcessBuilder builder = new ProcessBuilder().directory(file.getParentFile()).command(fullCmd);
+			try {
+				Process process = builder.start();
+				String output;
+				try (InputStream stdout = process.getInputStream()) {
+					output = new String(stdout.readAllBytes(), StandardCharsets.UTF_8);
+				}
+				// drain stderr too, so a chatty git can never block on a full pipe
+				try (InputStream stderr = process.getErrorStream()) {
+					stderr.readAllBytes();
+				}
+				if (process.waitFor() != 0) {
+					return List.of();
+				}
+				return output.lines().map(String::trim).filter(line -> !line.isEmpty()).toList();
+			} catch (IOException e) {
+				LOGGER.warn("Unable to run git command '{}'", fullCmd, e);
+				return List.of();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return List.of();
+			}
 		}
 
 		private String formatYearStr(final String year) {
@@ -324,7 +394,41 @@ public final class LicenseHeaderStep {
 			}
 		}
 
-		private String replaceYear(String raw) {
+		/** The parts of a resolved license header needed by the year substitution logic. */
+		private static final class HeaderParts {
+			private final String yearSepOrFull;
+			private final @Nullable String beforeYear;
+			private final @Nullable String afterYear;
+			private final boolean licenseHeaderWithRange;
+
+			private HeaderParts(String yearSepOrFull, @Nullable String beforeYear, @Nullable String afterYear, boolean licenseHeaderWithRange) {
+				this.yearSepOrFull = yearSepOrFull;
+				this.beforeYear = beforeYear;
+				this.afterYear = afterYear;
+				this.licenseHeaderWithRange = licenseHeaderWithRange;
+			}
+		}
+
+		private HeaderParts headerParts(String resolvedLicenseHeader) {
+			Optional<String> yearToken = getYearToken(resolvedLicenseHeader);
+			if (yearToken.isEmpty()) {
+				return new HeaderParts(resolvedLicenseHeader, null, null, false);
+			}
+			String token = yearToken.get();
+			int yearTokenIndex = resolvedLicenseHeader.indexOf(token);
+			String beforeYear = resolvedLicenseHeader.substring(0, yearTokenIndex);
+			String afterYear = resolvedLicenseHeader.substring(yearTokenIndex + token.length());
+			boolean hasHeaderWithRange = false;
+			int yearPlusSep = 4 + yearSeparator.length();
+			if (beforeYear.endsWith(yearSeparator) && yearTokenIndex > yearPlusSep) {
+				// year from in range
+				String yearFrom = resolvedLicenseHeader.substring(yearTokenIndex - yearPlusSep, yearTokenIndex).substring(0, 4);
+				hasHeaderWithRange = YYYY.matcher(yearFrom).matches();
+			}
+			return new HeaderParts(yearSeparator, beforeYear, afterYear, hasHeaderWithRange);
+		}
+
+		private String replaceYear(String raw, HeaderParts parts) {
 			Matcher contentMatcher = delimiterPattern.matcher(raw);
 			if (!contentMatcher.find()) {
 				throw new IllegalArgumentException("Unable to find delimiter regex " + delimiterPattern);
@@ -332,35 +436,35 @@ public final class LicenseHeaderStep {
 				String content = raw.substring(contentMatcher.start());
 				if (yearToday == null) {
 					// the no year case is easy
-					if (contentMatcher.start() == yearSepOrFull.length() && raw.startsWith(yearSepOrFull)) {
+					if (contentMatcher.start() == parts.yearSepOrFull.length() && raw.startsWith(parts.yearSepOrFull)) {
 						// if no change is required, return the raw string without
 						// creating any other new strings for maximum performance
 						return raw;
 					} else {
 						// otherwise we'll have to add the header
-						return yearSepOrFull + content;
+						return parts.yearSepOrFull + content;
 					}
 				} else {
 					// the yes year case is a bit harder
-					int beforeYearIdx = raw.indexOf(beforeYear);
-					int afterYearIdx = raw.indexOf(afterYear, beforeYearIdx + beforeYear.length() + 1);
+					int beforeYearIdx = raw.indexOf(parts.beforeYear);
+					int afterYearIdx = raw.indexOf(parts.afterYear, beforeYearIdx + parts.beforeYear.length() + 1);
 
-					if (beforeYearIdx >= 0 && afterYearIdx >= 0 && afterYearIdx + afterYear.length() <= contentMatcher.start()) {
+					if (beforeYearIdx >= 0 && afterYearIdx >= 0 && afterYearIdx + parts.afterYear.length() <= contentMatcher.start()) {
 						// and also ends with exactly the right header, so it's easy to parse the existing year
-						String existingYear = raw.substring(beforeYearIdx + beforeYear.length(), afterYearIdx);
-						String newYear = formatYearStr(calculateYearExact(existingYear));
+						String existingYear = raw.substring(beforeYearIdx + parts.beforeYear.length(), afterYearIdx);
+						String newYear = formatYearStr(calculateYearExact(existingYear, parts));
 						if (existingYear.equals(newYear)) {
 							// fastpath where we don't need to make any changes at all
-							boolean noPadding = beforeYearIdx == 0 && afterYearIdx + afterYear.length() == contentMatcher.start(); // allows fastpath return raw
+							boolean noPadding = beforeYearIdx == 0 && afterYearIdx + parts.afterYear.length() == contentMatcher.start(); // allows fastpath return raw
 							if (noPadding) {
 								return raw;
 							}
 						}
-						return beforeYear + newYear + afterYear + content;
+						return parts.beforeYear + newYear + parts.afterYear + content;
 					} else {
-						String newYear = formatYearStr(calculateYearBySearching(raw.substring(0, contentMatcher.start())));
+						String newYear = formatYearStr(calculateYearBySearching(raw.substring(0, contentMatcher.start()), parts));
 						// at worst, we just say that it was made today
-						return beforeYear + newYear + afterYear + content;
+						return parts.beforeYear + newYear + parts.afterYear + content;
 					}
 				}
 			}
@@ -369,27 +473,27 @@ public final class LicenseHeaderStep {
 		private static final Pattern YYYY = Pattern.compile("\\d{4}");
 
 		/** Calculates the year to inject. */
-		private String calculateYearExact(String parsedYear) {
+		private String calculateYearExact(String parsedYear, HeaderParts parts) {
 			if (parsedYear.equals(yearToday)) {
 				return parsedYear;
 			} else if (YYYY.matcher(parsedYear).matches()) {
 				if (updateYearWithLatest) {
-					if (licenseHeaderWithRange) {
+					if (parts.licenseHeaderWithRange) {
 						return yearToday;
 					} else {
-						return parsedYear + yearSepOrFull + yearToday;
+						return parsedYear + parts.yearSepOrFull + yearToday;
 					}
 				} else {
 					// it's already good as a single year
 					return parsedYear;
 				}
 			} else {
-				return calculateYearBySearching(parsedYear);
+				return calculateYearBySearching(parsedYear, parts);
 			}
 		}
 
 		/** Searches the given string for YYYY, and uses that to determine the year range. */
-		private String calculateYearBySearching(String content) {
+		private String calculateYearBySearching(String content, HeaderParts parts) {
 			Matcher yearMatcher = YYYY.matcher(content);
 			if (yearMatcher.find()) {
 				String firstYear = yearMatcher.group();
@@ -412,10 +516,10 @@ public final class LicenseHeaderStep {
 				if (secondYear == null) {
 					return firstYear;
 				} else {
-					if (licenseHeaderWithRange) {
+					if (parts.licenseHeaderWithRange) {
 						return secondYear;
 					} else {
-						return firstYear + yearSepOrFull + secondYear;
+						return firstYear + parts.yearSepOrFull + secondYear;
 					}
 				}
 			} else {
@@ -437,6 +541,7 @@ public final class LicenseHeaderStep {
 			if (yearToday == null) {
 				return raw;
 			}
+			HeaderParts parts = headerParts(resolveLicenseHeader(file));
 			Matcher contentMatcher = delimiterPattern.matcher(raw);
 			if (!contentMatcher.find()) {
 				throw new IllegalArgumentException("Unable to find delimiter regex " + delimiterPattern);
@@ -463,9 +568,9 @@ public final class LicenseHeaderStep {
 			if (oldYear.equals(newYear)) {
 				yearRange = oldYear;
 			} else {
-				yearRange = oldYear + yearSepOrFull + newYear;
+				yearRange = oldYear + parts.yearSepOrFull + newYear;
 			}
-			return beforeYear + formatYearStr(yearRange) + afterYear + raw.substring(contentMatcher.start());
+			return parts.beforeYear + formatYearStr(yearRange) + parts.afterYear + raw.substring(contentMatcher.start());
 		}
 
 		private String replaceFileName(String raw, File file) {

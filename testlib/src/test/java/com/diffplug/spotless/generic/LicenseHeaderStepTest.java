@@ -235,6 +235,12 @@ class LicenseHeaderStepTest extends ResourceHarness {
 
 				builder = builder.withYearMode(YearMode.UPDATE_TO_TODAY);
 				api.areDifferentThan();
+
+				builder = builder.withAuthorSeparator("; ");
+				api.areDifferentThan();
+
+				builder = builder.withFallbackAuthor("Nobody");
+				api.areDifferentThan();
 			}
 
 			@Override
@@ -335,5 +341,168 @@ class LicenseHeaderStepTest extends ResourceHarness {
 
 		StepHarnessWithFile.forStep(this, step)
 				.test("Foo.java", getTestResource(FILE_NO_LICENSE), hasHeaderYear(currentYear()));
+	}
+
+	@Test
+	@ClearGitConfig
+	void should_substitute_authors_from_git_history() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			setFile("Foo.java").toContent("package foo; // v1\n");
+			git.add().addFilepattern("Foo.java").call();
+			git.commit()
+					.setMessage("add")
+					.setAuthor("Alice", "alice@example.com")
+					.setCommitter("Alice", "alice@example.com")
+					.setSign(false)
+					.call();
+
+			setFile("Foo.java").toContent("package foo; // v2\n");
+			git.add().addFilepattern("Foo.java").call();
+			git.commit()
+					.setMessage("update")
+					.setAuthor("Bob", "bob@example.com")
+					.setCommitter("Bob", "bob@example.com")
+					.setSign(false)
+					.call();
+		}
+
+		String license = "Copyright $YEAR $AUTHORS. ACME corp.";
+		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_).build();
+
+		StepHarnessWithFile.forStep(this, step)
+				.test("Foo.java", getTestResource(FILE_NO_LICENSE), hasHeaderAuthors(license, currentYear(), "Alice, Bob"));
+	}
+
+	@Test
+	@ClearGitConfig
+	void should_use_configured_author_separator() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			setFile("Foo.java").toContent("package foo; // v1\n");
+			git.add().addFilepattern("Foo.java").call();
+			git.commit()
+					.setMessage("add")
+					.setAuthor("Alice", "alice@example.com")
+					.setCommitter("Alice", "alice@example.com")
+					.setSign(false)
+					.call();
+
+			setFile("Foo.java").toContent("package foo; // v2\n");
+			git.add().addFilepattern("Foo.java").call();
+			git.commit()
+					.setMessage("update")
+					.setAuthor("Bob", "bob@example.com")
+					.setCommitter("Bob", "bob@example.com")
+					.setSign(false)
+					.call();
+		}
+
+		String license = "Copyright $YEAR $AUTHORS.";
+		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_)
+				.withAuthorSeparator("; ")
+				.build();
+
+		StepHarnessWithFile.forStep(this, step)
+				.test("Foo.java", getTestResource(FILE_NO_LICENSE), hasHeaderAuthors(license, currentYear(), "Alice; Bob"));
+	}
+
+	@Test
+	@ClearGitConfig
+	void should_apply_mailmap_to_authors() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			setFile(".mailmap").toContent("Alice <alice@example.com> <alice-old@example.com>\n");
+			setFile("Foo.java").toContent("package foo;\n");
+			git.add().addFilepattern(".mailmap").addFilepattern("Foo.java").call();
+			git.commit()
+					.setMessage("add")
+					.setAuthor("Alice Old", "alice-old@example.com")
+					.setCommitter("Alice Old", "alice-old@example.com")
+					.setSign(false)
+					.call();
+		}
+
+		String license = "Copyright $YEAR $AUTHORS.";
+		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_).build();
+
+		StepHarnessWithFile.forStep(this, step)
+				.test("Foo.java", getTestResource(FILE_NO_LICENSE), hasHeaderAuthors(license, currentYear(), "Alice"));
+	}
+
+	@Test
+	@ClearGitConfig
+	void should_fallback_to_configured_author_when_file_has_no_history() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			// make sure no author can be derived from git config
+			git.getRepository().getConfig().setString("user", null, "name", "");
+			git.getRepository().getConfig().save();
+
+			setFile("Other.java").toContent("package foo;\n");
+			git.add().addFilepattern("Other.java").call();
+			git.commit()
+					.setMessage("add")
+					.setAuthor("Alice", "alice@example.com")
+					.setCommitter("Alice", "alice@example.com")
+					.setSign(false)
+					.call();
+		}
+
+		String license = "Copyright $YEAR $AUTHORS.";
+		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_)
+				.withFallbackAuthor("Fallback Author")
+				.build();
+
+		StepHarnessWithFile.forStep(this, step)
+				.test("Foo.java", getTestResource(FILE_NO_LICENSE), hasHeaderAuthors(license, currentYear(), "Fallback Author"));
+	}
+
+	@Test
+	@ClearGitConfig
+	void should_substitute_authors_without_year_token() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			setFile("Foo.java").toContent("package foo;\n");
+			git.add().addFilepattern("Foo.java").call();
+			git.commit()
+					.setMessage("add")
+					.setAuthor("Alice", "alice@example.com")
+					.setCommitter("Alice", "alice@example.com")
+					.setSign(false)
+					.call();
+		}
+
+		String license = "Copyright $AUTHORS.";
+		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_).build();
+
+		StepHarnessWithFile.forStep(this, step)
+				.test("Foo.java", getTestResource(FILE_NO_LICENSE), hasHeaderAuthors(license, "", "Alice"));
+	}
+
+	@Test
+	@ClearGitConfig
+	void should_update_year_alongside_authors() throws Exception {
+		try (Git git = Git.init().setDirectory(rootFolder()).call()) {
+			setFile("Foo.java").toContent("package foo;\n");
+			git.add().addFilepattern("Foo.java").call();
+			git.commit()
+					.setMessage("add")
+					.setAuthor("Alice", "alice@example.com")
+					.setCommitter("Alice", "alice@example.com")
+					.setSign(false)
+					.call();
+		}
+
+		String license = "Copyright $YEAR $AUTHORS. ACME corp.";
+		FormatterStep step = LicenseHeaderStep.headerDelimiter(header(license), PACKAGE_)
+				.withYearMode(YearMode.UPDATE_TO_TODAY)
+				.build();
+
+		StepHarnessWithFile.forStep(this, step)
+				.test("Foo.java",
+						hasHeaderAuthors(license, "2015", "Alice"),
+						hasHeaderAuthors(license, "2015-" + currentYear(), "Alice"));
+	}
+
+	private String hasHeaderAuthors(String license, String year, String authors) throws IOException {
+		return header(license)
+				.replace("$YEAR", year)
+				.replace("$AUTHORS", authors) + getTestResource(FILE_NO_LICENSE);
 	}
 }
