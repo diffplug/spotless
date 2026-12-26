@@ -19,7 +19,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -102,7 +101,7 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 		Set<File> partlyStagedFiles = index.filesWithUnstagedChanges(projectDir);
 
 		Map<StagedFile, byte[]> cleanIndex = new LinkedHashMap<>();
-		Map<File, byte[]> cleanDisk = new LinkedHashMap<>();
+		Map<StagedFile, byte[]> cleanDisk = new LinkedHashMap<>();
 		TreeMap<String, LinkedHashMap<String, List<Lint>>> lints = new TreeMap<>();
 		try (Formatter formatter = buildFormatter()) {
 			for (StagedFile stagedFile : stagedFiles) {
@@ -113,30 +112,26 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 					throw new GradleException(relativePath + " has changes which are not staged, and `buf` can only format the file on disk.  Stage or stash these changes.");
 				}
 
-				byte[] staged = index.read(stagedFile);
-				LintState stagedState = lintState(formatter, file, staged).withRemovedSuppressions(formatter, relativePath, getLintSuppressions());
-				if (stagedState.isHasLints()) {
-					lints.put(relativePath, stagedState.getLintsByStep(formatter));
+				byte[] content = isPartlyStaged ? index.read(stagedFile) : Files.readAllBytes(file.toPath());
+				LintState state = lintState(formatter, file, content).withRemovedSuppressions(formatter, relativePath, getLintSuppressions());
+				if (state.isHasLints()) {
+					lints.put(relativePath, state.getLintsByStep(formatter));
 				}
-				byte[] cleanStaged = clean(stagedState.getDirtyState(), staged, relativePath);
-				if (cleanStaged != staged) {
-					cleanIndex.put(stagedFile, cleanStaged);
-				}
-				if (!isPartlyStaged) {
-					// the line endings and the filters of git can make the file on disk different
-					byte[] disk = Files.readAllBytes(file.toPath());
-					byte[] cleanFile = Arrays.equals(staged, disk) ? cleanStaged : clean(lintState(formatter, file, disk).getDirtyState(), disk, relativePath);
-					if (!Arrays.equals(cleanFile, disk)) {
-						cleanDisk.put(file, cleanFile);
-					}
+				byte[] clean = clean(state.getDirtyState(), content, relativePath);
+				if (clean != content) {
+					(isPartlyStaged ? cleanIndex : cleanDisk).put(stagedFile, clean);
 				}
 			}
 		}
+		// if git cannot write the index, the next run finds these files as partly staged and formats their staged content
+		for (Map.Entry<StagedFile, byte[]> entry : cleanDisk.entrySet()) {
+			Files.write(entry.getKey().file().toPath(), entry.getValue());
+		}
+		if (!cleanDisk.isEmpty()) {
+			index.add(cleanDisk.keySet());
+		}
 		if (!cleanIndex.isEmpty()) {
 			index.write(cleanIndex);
-		}
-		for (Map.Entry<File, byte[]> entry : cleanDisk.entrySet()) {
-			Files.write(entry.getKey().toPath(), entry.getValue());
 		}
 		setDidWork(!cleanIndex.isEmpty() || !cleanDisk.isEmpty());
 		if (!lints.isEmpty()) {

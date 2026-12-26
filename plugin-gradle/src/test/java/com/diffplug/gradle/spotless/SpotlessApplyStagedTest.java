@@ -190,6 +190,32 @@ class SpotlessApplyStagedTest extends GradleIntegrationHarness {
 	}
 
 	@Test
+	void nextRunRepairsLockedIndex() throws Exception {
+		setFile("a.txt").toContent("a  \n");
+		git("add", "a.txt");
+		setFile(".git/index.lock").toContent("");
+		assertThat(applyStaged().buildAndFail().getOutput()).contains("index.lock");
+
+		Files.delete(newFile(".git/index.lock").toPath());
+		applyStaged().build();
+		assertThat(staged("a.txt")).isEqualTo("a\n");
+		assertFile("a.txt").hasContent("a\n");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"--assume-unchanged", "--skip-worktree"})
+	void filesThatGitAddDoesNotUpdate(String flag) throws Exception {
+		setFile("a.txt").toContent("a  \n");
+		git("add", "a.txt");
+		git("update-index", flag, "a.txt");
+		setFile("a.txt").toContent("local  \n");
+
+		applyStaged().build();
+		assertThat(staged("a.txt")).isEqualTo("a  \n");
+		assertFile("a.txt").hasContent("local  \n");
+	}
+
+	@Test
 	void otherRepositoriesAreSkipped() throws Exception {
 		setFile("settings.gradle").toContent("include 'other'");
 		setFile("other/build.gradle").toContent(read("build.gradle"));

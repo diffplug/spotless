@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,16 +64,20 @@ public final class GitIndex {
 			args.add(tree);
 		}
 		args.addAll(List.of("--", pathspec(directory)));
-		String output = new String(git(null, args), StandardCharsets.UTF_8);
+		String[] tokens = lines(args);
+		// git add does not update files with --assume-unchanged or --skip-worktree
+		Set<String> frozenPaths = Arrays.stream(lines(List.of("--literal-pathspecs", "ls-files", "-v", "-z", "--", pathspec(directory))))
+				.filter(line -> !line.startsWith("H "))
+				.map(line -> line.substring(line.indexOf(' ') + 1))
+				.collect(Collectors.toSet());
 
 		List<StagedFile> stagedFiles = new ArrayList<>();
-		String[] tokens = output.split("\0");
 		for (int i = 0; i + 1 < tokens.length; i += 2) {
 			// :<old mode> <new mode> <old object> <new object> <status>
 			String[] meta = tokens[i].split(" ");
 			String path = tokens[i + 1];
 			boolean isRegularFile = meta[1].startsWith("100");
-			if (isRegularFile) {
+			if (isRegularFile && !frozenPaths.contains(path)) {
 				stagedFiles.add(new StagedFile(new File(workTree, path), path, meta[1], meta[3]));
 			}
 		}
@@ -81,8 +86,14 @@ public final class GitIndex {
 
 	/** Returns the files in the given directory which have changes on disk that are not staged. */
 	public Set<File> filesWithUnstagedChanges(File directory) throws IOException, InterruptedException {
-		String output = new String(git(null, List.of("--literal-pathspecs", "diff", "--name-only", "--no-ext-diff", "-z", "--", pathspec(directory))), StandardCharsets.UTF_8);
-		return Arrays.stream(output.split("\0")).map(path -> new File(workTree, path)).collect(Collectors.toSet());
+		String[] paths = lines(List.of("--literal-pathspecs", "diff", "--name-only", "--no-ext-diff", "-z", "--", pathspec(directory)));
+		return Arrays.stream(paths).map(path -> new File(workTree, path)).collect(Collectors.toSet());
+	}
+
+	/** Stages the given files as they are on disk, like {@code git add}. */
+	public void add(Collection<StagedFile> stagedFiles) throws IOException, InterruptedException {
+		String paths = stagedFiles.stream().map(stagedFile -> stagedFile.path() + "\0").collect(Collectors.joining());
+		git(paths.getBytes(StandardCharsets.UTF_8), List.of("update-index", "-z", "--stdin"));
 	}
 
 	/** Returns the staged content, with the same line endings and filters as a checkout. */
@@ -119,6 +130,10 @@ public final class GitIndex {
 	private String pathspec(File directory) {
 		String path = FileSignature.pathNativeToUnix(workTree.toPath().relativize(directory.toPath()).toString());
 		return path.isEmpty() ? "." : path;
+	}
+
+	private String[] lines(List<String> args) throws IOException, InterruptedException {
+		return new String(git(null, args), StandardCharsets.UTF_8).split("\0");
 	}
 
 	private byte[] git(@Nullable byte[] stdin, List<String> args) throws IOException, InterruptedException {
