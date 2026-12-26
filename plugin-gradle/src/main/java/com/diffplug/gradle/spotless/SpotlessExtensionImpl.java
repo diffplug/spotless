@@ -15,6 +15,8 @@
  */
 package com.diffplug.gradle.spotless;
 
+import java.util.List;
+
 import org.gradle.api.Action;
 import org.gradle.api.Project;
 import org.gradle.api.plugins.BasePlugin;
@@ -22,9 +24,12 @@ import org.gradle.api.plugins.JavaBasePlugin;
 import org.gradle.api.tasks.TaskContainer;
 import org.gradle.api.tasks.TaskProvider;
 
+import com.diffplug.spotless.FormatterStep;
+import com.diffplug.spotless.protobuf.BufStep;
+
 public class SpotlessExtensionImpl extends SpotlessExtension {
 	final TaskProvider<?> rootCheckTask;
-	final TaskProvider<?> rootApplyTask;
+	final TaskProvider<SpotlessApplyAll> rootApplyTask;
 	final TaskProvider<?> rootDiagnoseTask;
 	final TaskProvider<?> rootInstallPreHook;
 
@@ -34,9 +39,10 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 			task.setGroup(TASK_GROUP);
 			task.setDescription(CHECK_DESCRIPTION);
 		});
-		rootApplyTask = project.getTasks().register(EXTENSION + APPLY, task -> {
+		rootApplyTask = project.getTasks().register(EXTENSION + APPLY, SpotlessApplyAll.class, task -> {
 			task.setGroup(TASK_GROUP);
 			task.setDescription(APPLY_DESCRIPTION);
+			task.getStaged().convention(false);
 		});
 		rootDiagnoseTask = project.getTasks().register(EXTENSION + DIAGNOSE, task -> task.setGroup(TASK_GROUP));
 		rootInstallPreHook = project.getTasks().register(EXTENSION + INSTALL_GIT_PRE_PUSH_HOOK, SpotlessInstallPrePushHookTask.class, task -> {
@@ -74,14 +80,7 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 				task.getOutputs().cacheIf("IDE hook always reruns", t -> false);
 			}
 		});
-		project.afterEvaluate(unused -> spotlessTask.configure(task -> {
-			// now that the task is being configured, we execute our actions
-			for (Action<FormatExtension> lazyAction : formatExtension.lazyActions) {
-				lazyAction.execute(formatExtension);
-			}
-			// and now we'll setup the task
-			formatExtension.setupTask(task);
-		}));
+		project.afterEvaluate(unused -> spotlessTask.configure(task -> setupTask(formatExtension, task)));
 
 		// create the check and apply control tasks
 		TaskProvider<SpotlessApply> applyTask = tasks.register(taskName + APPLY, SpotlessApply.class, task -> {
@@ -90,7 +89,25 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 			task.setEnabled(ideHook.paths == null);
 			task.dependsOn(spotlessTask);
 		});
-		rootApplyTask.configure(task -> task.dependsOn(ideHook.paths == null ? applyTask : spotlessTask));
+		TaskProvider<SpotlessApplyStaged> applyStagedTask = tasks.register(taskName + APPLY + "Staged", SpotlessApplyStaged.class, task -> {
+			task.init(getSpotlessTaskService());
+			task.setEnabled(ideHook.paths == null);
+			task.mustRunAfter(BasePlugin.CLEAN_TASK_NAME);
+		});
+		project.afterEvaluate(unused -> applyStagedTask.configure(task -> {
+			setupTask(formatExtension, task);
+			task.getHasBuf().set(formatExtension.steps.stream().anyMatch(step -> step.getName().equals(BufStep.name())));
+		}));
+		// if the user runs `spotlessApply --staged` and check, make sure that apply happens first
+		spotlessTask.configure(task -> task.mustRunAfter(rootApplyTask.flatMap(SpotlessApplyAll::getStaged)
+				.map(staged -> staged ? List.of(applyStagedTask) : List.of())));
+		rootApplyTask.configure(task -> {
+			if (ideHook.paths != null) {
+				task.dependsOn(spotlessTask);
+			} else {
+				task.dependsOn(task.getStaged().map(staged -> staged ? applyStagedTask : applyTask));
+			}
+		});
 
 		TaskProvider<SpotlessCheck> checkTask = tasks.register(taskName + CHECK, SpotlessCheck.class, task -> {
 			task.setGroup(TASK_GROUP);
@@ -110,5 +127,18 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 			task.mustRunAfter(BasePlugin.CLEAN_TASK_NAME);
 		});
 		rootDiagnoseTask.configure(task -> task.dependsOn(diagnoseTask));
+	}
+
+	private static void setupTask(FormatExtension formatExtension, SpotlessTask task) {
+		// now that the task is being configured, we execute our actions, but only for the first task of the format
+		for (Action<FormatExtension> lazyAction : formatExtension.lazyActions) {
+			lazyAction.execute(formatExtension);
+		}
+		formatExtension.lazyActions.clear();
+		// and now we'll setup the task, without the changes that this makes to the steps
+		List<FormatterStep> steps = List.copyOf(formatExtension.steps);
+		formatExtension.setupTask(task);
+		formatExtension.steps.clear();
+		formatExtension.steps.addAll(steps);
 	}
 }

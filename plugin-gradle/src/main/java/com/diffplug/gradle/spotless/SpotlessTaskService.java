@@ -22,7 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
 import javax.inject.Inject;
@@ -48,6 +48,9 @@ import com.diffplug.common.base.Preconditions;
 import com.diffplug.common.base.Unhandled;
 import com.diffplug.spotless.Lint;
 import com.diffplug.spotless.Provisioner;
+import com.diffplug.spotless.ThrowingEx;
+import com.diffplug.spotless.extra.GitIndex;
+import com.diffplug.spotless.extra.GitIndex.StagedFile;
 import com.diffplug.spotless.extra.P2Provisioner;
 
 /**
@@ -124,6 +127,14 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 
 	GitRatchetGradle getRatchet() {
 		return ratchet;
+	}
+
+	private final Map<File, List<StagedFile>> stagedFiles = new ConcurrentHashMap<>();
+
+	boolean hasStagedFiles(File rootDir, File directory) {
+		GitIndex index = GitIndex.of(rootDir);
+		return stagedFiles.computeIfAbsent(index.getWorkTree(), workTree -> ThrowingEx.get(() -> index.stagedFiles(workTree, null)))
+				.stream().anyMatch(stagedFile -> stagedFile.file().toPath().startsWith(directory.toPath()));
 	}
 
 	@Override
@@ -233,7 +244,6 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 		}
 
 		protected String allLintsErrorMsgDetailed(ConfigurableFileTree lintsFiles, boolean detailed) {
-			AtomicInteger total = new AtomicInteger(0);
 			TreeMap<String, LinkedHashMap<String, List<Lint>>> allLints = new TreeMap<>();
 			lintsFiles.visit(new FileVisitor() {
 				@Override
@@ -247,25 +257,29 @@ public abstract class SpotlessTaskService implements BuildService<BuildServicePa
 					getLogger().debug("Reading lints for " + path);
 					LinkedHashMap<String, List<Lint>> lints = SerializableMisc.fromFile(LinkedHashMap.class, fileVisitDetails.getFile());
 					allLints.put(path, lints);
-					lints.values().forEach(list -> total.addAndGet(list.size()));
 				}
 			});
-			StringBuilder builder = new StringBuilder();
-			builder.append("There were ").append(total.get()).append(" lint error(s), they must be fixed or suppressed.\n");
-			for (Map.Entry<String, LinkedHashMap<String, List<Lint>>> lintsPerFile : allLints.entrySet()) {
-				for (Map.Entry<String, List<Lint>> stepLints : lintsPerFile.getValue().entrySet()) {
-					String stepName = stepLints.getKey();
-					for (Lint lint : stepLints.getValue()) {
-						builder.append(lintsPerFile.getKey());
-						builder.append(":");
-						boolean oneLine = !detailed;
-						lint.addWarningMessageTo(builder, stepName, oneLine);
-						builder.append("\n");
-					}
+			return lintsErrorMsg(allLints, detailed);
+		}
+	}
+
+	static String lintsErrorMsg(Map<String, LinkedHashMap<String, List<Lint>>> allLints, boolean detailed) {
+		int total = allLints.values().stream().flatMap(lints -> lints.values().stream()).mapToInt(List::size).sum();
+		StringBuilder builder = new StringBuilder();
+		builder.append("There were ").append(total).append(" lint error(s), they must be fixed or suppressed.\n");
+		for (Map.Entry<String, LinkedHashMap<String, List<Lint>>> lintsPerFile : allLints.entrySet()) {
+			for (Map.Entry<String, List<Lint>> stepLints : lintsPerFile.getValue().entrySet()) {
+				String stepName = stepLints.getKey();
+				for (Lint lint : stepLints.getValue()) {
+					builder.append(lintsPerFile.getKey());
+					builder.append(":");
+					boolean oneLine = !detailed;
+					lint.addWarningMessageTo(builder, stepName, oneLine);
+					builder.append("\n");
 				}
 			}
-			builder.append("Resolve these lints or suppress with `suppressLintsFor`");
-			return builder.toString();
 		}
+		builder.append("Resolve these lints or suppress with `suppressLintsFor`");
+		return builder.toString();
 	}
 }
