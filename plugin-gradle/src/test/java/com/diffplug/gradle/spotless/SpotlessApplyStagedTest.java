@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -111,6 +112,25 @@ class SpotlessApplyStagedTest extends GradleIntegrationHarness {
 		assertFile("a.txt").hasContent("a\r\nb\r\n");
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {"", "* text=auto", "* text=auto eol=crlf", "* text", "* text eol=crlf", "* -text"})
+	void crlfOfPartlyStagedFileIsStagedLikeGitAdd(String gitAttributes) throws Exception {
+		setFile(".gitattributes").toContent("");
+		for (String path : List.of("a.txt", "expected.txt")) {
+			setFile(path).toContent("a  \r\nb\r\n");
+			git("add", path);
+		}
+		setFile(".gitattributes").toContent(gitAttributes);
+		git("config", "core.autocrlf", "true");
+		setFile("a.txt").toContent("a  \r\nb\r\nnot staged\r\n");
+		setFile("expected.txt").toContent("a\r\nb\r\n");
+		git("add", "expected.txt");
+
+		applyStaged().build();
+		assertThat(staged("a.txt")).isEqualTo(staged("expected.txt"));
+		assertFile("a.txt").hasContent("a  \r\nb\r\nnot staged\r\n");
+	}
+
 	@Test
 	void bufNeedsTheFileOnDisk() throws Exception {
 		setFile("build.gradle").toLines(
@@ -186,6 +206,9 @@ class SpotlessApplyStagedTest extends GradleIntegrationHarness {
 
 		setFile("a.txt").toContent("a  \n");
 		applyStaged().build();
+		assertThat(staged("a.txt")).isEqualTo("a\n");
+
+		Files.copy(commitIndex.toPath(), newFile(".git/index").toPath(), StandardCopyOption.REPLACE_EXISTING);
 		assertThat(staged("a.txt")).isEqualTo("a\n");
 	}
 

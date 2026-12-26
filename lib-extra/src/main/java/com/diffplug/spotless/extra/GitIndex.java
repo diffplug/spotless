@@ -65,6 +65,9 @@ public final class GitIndex {
 		}
 		args.addAll(List.of("--", pathspec(directory)));
 		String[] tokens = lines(args);
+		if (tokens.length < 2) {
+			return List.of();
+		}
 		// git add does not update files with --assume-unchanged or --skip-worktree
 		Set<String> frozenPaths = Arrays.stream(lines(List.of("--literal-pathspecs", "ls-files", "-v", "-z", "--", pathspec(directory))))
 				.filter(line -> !line.startsWith("H "))
@@ -106,25 +109,34 @@ public final class GitIndex {
 		ByteArrayOutputStream indexInfo = new ByteArrayOutputStream();
 		for (Map.Entry<StagedFile, byte[]> entry : contents.entrySet()) {
 			StagedFile stagedFile = entry.getKey();
-			String filters = keepsCrlf(stagedFile, entry.getValue()) ? "--no-filters" : "--path=" + stagedFile.path();
-			byte[] objectId = git(entry.getValue(), List.of("hash-object", "-w", "--stdin", filters));
-			String line = stagedFile.mode() + " " + new String(objectId, StandardCharsets.UTF_8).trim() + "\t" + stagedFile.path() + "\0";
+			String objectId = hashObject(entry.getValue(), "-w", filterOption(stagedFile, entry.getValue()));
+			String line = stagedFile.mode() + " " + objectId + "\t" + stagedFile.path() + "\0";
 			indexInfo.write(line.getBytes(StandardCharsets.UTF_8));
 		}
 		git(indexInfo.toByteArray(), List.of("update-index", "-z", "--index-info"));
 	}
 
-	/** Like {@code git add}, which does not convert the line endings of a file that is already staged with CRLF. */
-	private boolean keepsCrlf(StagedFile stagedFile, byte[] newContent) throws IOException, InterruptedException {
-		if (!containsCrlf(newContent)) {
-			return false;
+	/** {@code git hash-object} does not look at the index, but {@code git add} keeps CRLF if a file without a fixed line ending is staged with CRLF. */
+	private String filterOption(StagedFile stagedFile, byte[] content) throws IOException, InterruptedException {
+		String allFilters = "--path=" + stagedFile.path();
+		String text = new String(content, StandardCharsets.ISO_8859_1);
+		if (!text.contains("\r\n")) {
+			return allFilters;
 		}
-		byte[] blob = git(null, List.of("cat-file", "blob", stagedFile.objectId()));
-		return containsCrlf(blob) && Arrays.equals(blob, read(stagedFile));
+		// i/<staged line ending> w/<line ending on disk> attr/<text and eol attributes>\t<path>
+		String eolInfo = lines(List.of("--literal-pathspecs", "ls-files", "--eol", "-z", "--", stagedFile.path()))[0].split("\t")[0];
+		if (!eolInfo.matches("i/(crlf|mixed) .* attr/(text=auto.*| *)")) {
+			return allFilters;
+		}
+		byte[] withoutCrlf = text.replace("\r\n", "\n").getBytes(StandardCharsets.ISO_8859_1);
+		boolean onlyLineEndingsChange = hashObject(content, allFilters).equals(hashObject(withoutCrlf, "--no-filters"));
+		return onlyLineEndingsChange ? "--no-filters" : allFilters;
 	}
 
-	private static boolean containsCrlf(byte[] content) {
-		return new String(content, StandardCharsets.ISO_8859_1).contains("\r\n");
+	private String hashObject(byte[] content, String... options) throws IOException, InterruptedException {
+		List<String> args = new ArrayList<>(List.of("hash-object", "--stdin"));
+		args.addAll(List.of(options));
+		return new String(git(content, args), StandardCharsets.UTF_8).trim();
 	}
 
 	private String pathspec(File directory) {

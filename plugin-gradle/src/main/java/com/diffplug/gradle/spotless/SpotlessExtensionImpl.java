@@ -100,7 +100,7 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 		}));
 		// if the user runs `spotlessApply --staged` and check, make sure that apply happens first
 		spotlessTask.configure(task -> task.mustRunAfter(rootApplyTask.flatMap(SpotlessApplyAll::getStaged)
-				.map(staged -> staged ? List.of(applyStagedTask) : List.of())));
+				.map(staged -> staged ? tasks.withType(SpotlessApplyStaged.class) : List.of())));
 		rootApplyTask.configure(task -> {
 			if (ideHook.paths != null) {
 				task.dependsOn(spotlessTask);
@@ -131,10 +131,11 @@ public class SpotlessExtensionImpl extends SpotlessExtension {
 
 	private static void setupTask(FormatExtension formatExtension, SpotlessTask task) {
 		// now that the task is being configured, we execute our actions, but only for the first task of the format
-		for (Action<FormatExtension> lazyAction : formatExtension.lazyActions) {
+		List<Action<FormatExtension>> lazyActions = List.copyOf(formatExtension.lazyActions);
+		formatExtension.lazyActions.clear();
+		for (Action<FormatExtension> lazyAction : lazyActions) {
 			lazyAction.execute(formatExtension);
 		}
-		formatExtension.lazyActions.clear();
 		// and now we'll setup the task, without the changes that this makes to the steps
 		List<FormatterStep> steps = List.copyOf(formatExtension.steps);
 		formatExtension.setupTask(task);

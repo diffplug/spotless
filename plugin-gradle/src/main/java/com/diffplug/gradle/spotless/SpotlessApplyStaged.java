@@ -96,6 +96,7 @@ public abstract class SpotlessApplyStaged extends SpotlessTask {
 			stagedFiles = stagedFiles.stream().filter(stagedFile -> changedPaths.contains(stagedFile.path())).toList();
 		}
 		if (stagedFiles.isEmpty()) {
+			setDidWork(false);
 			return;
 		}
 		Set<File> partlyStagedFiles = index.filesWithUnstagedChanges(projectDir);
