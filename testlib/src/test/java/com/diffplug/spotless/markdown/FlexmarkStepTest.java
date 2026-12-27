@@ -62,6 +62,26 @@ class FlexmarkStepTest {
 	}
 
 	@Test
+	void flexmarkOptionsEnum() {
+		FlexmarkConfig config = new FlexmarkConfig();
+		config.setFormatterOptions(Map.of("LIST_BULLET_MARKER", "DASH"));
+		StepHarness.forStep(FlexmarkStep.create(TestProvisioner.mavenCentral(), config))
+				.test("* a\n* b\n\ntext\n", "- a\n- b\n\ntext\n");
+	}
+
+	@Test
+	void flexmarkOptionsUnknownEnumValueFails() {
+		FlexmarkConfig config = new FlexmarkConfig();
+		config.setFormatterOptions(Map.of("LIST_BULLET_MARKER", "SQUARE"));
+		assertThatThrownBy(() -> StepHarness.forStep(FlexmarkStep.create(TestProvisioner.mavenCentral(), config))
+				.test("text\n", "text\n"))
+				.hasRootCauseInstanceOf(IllegalArgumentException.class)
+				.hasRootCauseMessage(
+						"Unknown value 'SQUARE' for flexmark option 'LIST_BULLET_MARKER'."
+								+ " Supported values are [ANY, DASH, ASTERISK, PLUS].");
+	}
+
+	@Test
 	void behaviorLatest() {
 		FlexmarkConfig config = new FlexmarkConfig();
 		config.setExtensions(List.of("YamlFrontMatter"));

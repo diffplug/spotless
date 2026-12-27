@@ -14,6 +14,7 @@ We adhere to the [keepachangelog](https://keepachangelog.com/en/1.0.0/) format (
 - Add `sortMembersByName` option to `EclipseJdtFormatterStep`. If `false`, members of the same category (and visibility) keep their original relative order instead of being sorted alphabetically. Can be overridden per file with `// @SortMembers:sortByName=false`. ([#3184](https://github.com/diffplug/spotless/issues/3184))
 ### Fixed
 - Fix npm/node executable discovery treating a directory (e.g. an `npm` folder inside `NODE_PATH`) as an executable. ([#3190](https://github.com/diffplug/spotless/issues/3190))
+- `FlexmarkStep` formatter options with an enum type, such as `LIST_BULLET_MARKER`, no longer fail with `Unsupported type for flexmark option`. ([#2183](https://github.com/diffplug/spotless/issues/2183))
 
 ## [4.12.0] - 2026-11-21
 ### Changes
