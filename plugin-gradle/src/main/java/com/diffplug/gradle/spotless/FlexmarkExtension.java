@@ -15,6 +15,7 @@
  */
 package com.diffplug.gradle.spotless;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -80,8 +81,11 @@ public class FlexmarkExtension extends FormatExtension {
 			return this;
 		}
 
-		public FlexmarkFormatterConfig formatterOptions(Map<String, String> formatterOptions) {
-			this.config.setFormatterOptions(formatterOptions);
+		public FlexmarkFormatterConfig formatterOptions(Map<String, ?> formatterOptions) {
+			// build scripts can pass values such as true or 120 without quoting them
+			Map<String, String> converted = new LinkedHashMap<>();
+			formatterOptions.forEach((key, value) -> converted.put(key, String.valueOf(value)));
+			this.config.setFormatterOptions(converted);
 			return this;
 		}
 

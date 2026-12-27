@@ -17,6 +17,7 @@ package com.diffplug.spotless.glue.markdown;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -168,9 +169,9 @@ public class FlexmarkFormatterFunc implements FormatterFunc {
 	/**
 	 * Applies arbitrary formatter options from the config map to the given data holder.
 	 * Each key is a SCREAMING_SNAKE_CASE name (e.g. {@code RIGHT_MARGIN}) matching the corresponding static
-	 * {@link DataKey} field on {@link Formatter}. Supported value types are {@link Integer}, {@link Boolean}, and
-	 * {@link String}; the type is inferred from the DataKey's default value. An unknown key or unsupported type
-	 * throws {@link IllegalArgumentException}, which fails the build.
+	 * {@link DataKey} field on {@link Formatter}. Supported value types are {@link Integer}, {@link Boolean},
+	 * {@link String}, and enums (by constant name); the type is inferred from the DataKey's default value. An unknown
+	 * key, unknown enum constant or unsupported type throws {@link IllegalArgumentException}, which fails the build.
 	 */
 	private static void applyFlexmarkOptions(MutableDataHolder options, Map<String, String> formatterOptions) {
 		if (formatterOptions.isEmpty()) {
@@ -207,10 +208,19 @@ public class FlexmarkFormatterFunc implements FormatterFunc {
 			options.set(dataKey, Boolean.parseBoolean(rawValue));
 		} else if (defaultValue instanceof String) {
 			options.set(dataKey, rawValue);
+		} else if (defaultValue instanceof Enum) {
+			// getDeclaringClass() rather than getClass(), because a constant with a body has its own class
+			Class enumClass = ((Enum) defaultValue).getDeclaringClass();
+			try {
+				options.set(dataKey, Enum.valueOf(enumClass, rawValue));
+			} catch (IllegalArgumentException e) {
+				throw new IllegalArgumentException("Unknown value '" + rawValue + "' for flexmark option '" + fieldName
+						+ "'. Supported values are " + Arrays.toString(enumClass.getEnumConstants()) + ".");
+			}
 		} else {
 			throw new IllegalArgumentException("Unsupported type for flexmark option '" + fieldName + "': "
 					+ (defaultValue == null ? "null" : defaultValue.getClass().getName())
-					+ ". Only Integer, Boolean, and String options are supported.");
+					+ ". Only Integer, Boolean, String, and enum options are supported.");
 		}
 	}
 
