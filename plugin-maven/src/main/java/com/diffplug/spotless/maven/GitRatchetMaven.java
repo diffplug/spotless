@@ -90,7 +90,12 @@ final class GitRatchetMaven extends GitRatchet<File> {
 
 		Set<String> dirtyPaths = new HashSet<>(indexDiff.getChanged());
 		dirtyPaths.addAll(indexDiff.getAdded());
-		dirtyPaths.addAll(indexDiff.getConflicting());
+		// An unresolved modify/delete conflict can have no corresponding worktree file.
+		for (String path : indexDiff.getConflicting()) {
+			if (new File(repository.getWorkTree(), path).exists()) {
+				dirtyPaths.add(path);
+			}
+		}
 		dirtyPaths.addAll(indexDiff.getUntracked());
 
 		for (String path : indexDiff.getModified()) {

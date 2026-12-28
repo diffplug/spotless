@@ -15,11 +15,14 @@
  */
 package com.diffplug.spotless.maven;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.MergeResult;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
@@ -151,6 +154,33 @@ class GitRatchetMavenTest extends MavenIntegrationHarness {
 
 	private void assertDirty() throws Exception {
 		mavenRunner().withArguments("spotless:check").runHasError();
+	}
+
+	@Test
+	void ratchetSkipsDeletedFileInMergeConflict() throws Exception {
+		try (Git git = initRepo()) {
+			writePom(RATCHET_FROM_POM);
+			setFile(TEST_PATH).toContent("HELLO");
+			git.add().addFilepattern(TEST_PATH).call();
+			git.commit().setSign(false).setMessage("Initial state").call();
+			git.tag().setName("baseline").call();
+
+			git.checkout().setCreateBranch(true).setName("other").call();
+			setFile(TEST_PATH).toContent("HELLO WORLD");
+			git.add().addFilepattern(TEST_PATH).call();
+			git.commit().setSign(false).setMessage("Modify file").call();
+
+			git.checkout().setName("main").call();
+			git.rm().addFilepattern(TEST_PATH).call();
+			git.commit().setSign(false).setMessage("Delete file").call();
+			MergeResult merge = git.merge().include(git.getRepository().findRef("other")).call();
+			assertThat(merge.getMergeStatus()).isEqualTo(MergeResult.MergeStatus.CONFLICTING);
+			// Keep the modify/delete conflict unresolved, with the file absent from the worktree.
+			Files.deleteIfExists(rootFolder().toPath().resolve(TEST_PATH));
+
+			mavenRunner().withArguments("spotless:apply").runNoError();
+			assertThat(rootFolder().toPath().resolve(TEST_PATH)).doesNotExist();
+		}
 	}
 
 	@Test
