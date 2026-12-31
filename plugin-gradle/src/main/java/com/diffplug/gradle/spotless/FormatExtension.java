@@ -391,6 +391,9 @@ public class FormatExtension {
 				// no .gradle
 				if (getProject() == getProject().getRootProject()) {
 					excludes.add(".gradle");
+					// buildSrc is a separate build, so it isn't one of the subprojects below
+					excludes.add("buildSrc/.gradle");
+					excludes.add("buildSrc/build");
 				}
 				// no build folders (flatInclude means that subproject might not be subfolders,
 				// see https://github.com/diffplug/spotless/issues/121)
