@@ -399,7 +399,7 @@ public class SQLTokenizedFormatter {
 	}
 
 	private int insertReturnAndIndent(final List<FormatterToken> argList, final int argIndex, final int argIndent) {
-		if (functionBracket.contains(Boolean.TRUE)) {
+		if (argIndex >= argList.size() || functionBracket.contains(Boolean.TRUE)) {
 			return 0;
 		}
 		try {

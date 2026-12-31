@@ -44,15 +44,17 @@ class DBeaverSQLFormatterStepTest extends ResourceHarness {
 	}
 
 	@Test
-	void keywordAtStartOfFileDoesNotThrow() {
-		// https://github.com/diffplug/spotless/issues/1552
+	void fileBoundariesDoNotPrintStackTraces() {
 		PrintStream originalErr = System.err;
 		ByteArrayOutputStream err = new ByteArrayOutputStream();
 		System.setErr(new PrintStream(err, true));
 		try {
 			FormatterStep step = DBeaverSQLFormatterStep.create(Collections.emptySet());
 			StepHarness.forStep(step)
-					.testResource("sql/dbeaver/set-mode.dirty", "sql/dbeaver/set-mode.clean");
+					// https://github.com/diffplug/spotless/issues/1552
+					.testResource("sql/dbeaver/set-mode.dirty", "sql/dbeaver/set-mode.clean")
+					// https://github.com/diffplug/spotless/issues/2111
+					.test("select 1; /* done */", "SELECT\n    1;\n\n/* done */");
 		} finally {
 			System.setErr(originalErr);
 		}
