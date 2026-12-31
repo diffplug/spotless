@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2021 DiffPlug
+ * Copyright 2016-2026 DiffPlug
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,8 @@ import com.diffplug.common.collect.Lists;
 
 class MultipleTargetsTest extends GradleIntegrationHarness {
 	private static final List<String> TARGET_FILES = Lists.newArrayList("src/test.md", "src/test.1.txt", "src/test.2.txt");
-	private static final List<String> NON_TARGET_FILES = Lists.newArrayList(".git/test.1.txt", ".gradle/test.1.txt", "build/test.1.txt");
+	private static final List<String> NON_TARGET_FILES = Lists.newArrayList(".git/test.1.txt", ".gradle/test.1.txt", "build/test.1.txt",
+			"buildSrc/.gradle/test.1.txt", "buildSrc/build/test.1.txt");
 
 	@Test
 	void testSingleRecursiveTargetMatchingSuffix() throws IOException {
